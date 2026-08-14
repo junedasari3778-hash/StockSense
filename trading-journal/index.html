@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZellaLog — Trading Journal</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark">Z</span>
+      <span class="brand-name">ZellaLog</span>
+    </div>
+    <nav class="nav">
+      <button class="nav-item active" data-view="dashboard">Dashboard</button>
+      <button class="nav-item" data-view="log">Trade Log</button>
+      <button class="nav-item" data-view="calendar">Calendar</button>
+      <button class="nav-item" data-view="tags">Tag Analysis</button>
+    </nav>
+    <button class="btn-primary btn-new-trade">+ New Trade</button>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- DASHBOARD VIEW -->
+    <section class="view" id="view-dashboard">
+      <header class="view-header">
+        <h1>Dashboard</h1>
+        <p class="subtext">Your trading performance at a glance.</p>
+      </header>
+
+      <div class="stat-grid">
+        <div class="stat-card">
+          <span class="stat-label">Net P&L</span>
+          <span class="stat-value" id="stat-pnl">$0.00</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Win Rate</span>
+          <span class="stat-value" id="stat-winrate">0%</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Avg R:R</span>
+          <span class="stat-value" id="stat-rr">0.00</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Total Trades</span>
+          <span class="stat-value" id="stat-total">0</span>
+        </div>
+      </div>
+
+      <div class="panel-row">
+        <div class="panel">
+          <h2>Equity Curve</h2>
+          <canvas id="equityChart" height="220"></canvas>
+        </div>
+        <div class="panel">
+          <h2>Discipline Flags</h2>
+          <div id="flagsList" class="flags-list">
+            <p class="empty-note">No flags yet. Log a few trades first.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TRADE LOG VIEW -->
+    <section class="view hidden" id="view-log">
+      <header class="view-header">
+        <h1>Trade Log</h1>
+        <p class="subtext">Every trade you've logged.</p>
+      </header>
+      <div class="table-wrap">
+        <table class="trade-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Symbol</th>
+              <th>Side</th>
+              <th>Entry</th>
+              <th>Exit</th>
+              <th>Size</th>
+              <th>R:R</th>
+              <th>P&L</th>
+              <th>Setup</th>
+              <th>Rating</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tradeTableBody"></tbody>
+        </table>
+        <p class="empty-note" id="logEmptyNote">No trades logged yet.</p>
+      </div>
+    </section>
+
+    <!-- CALENDAR VIEW -->
+    <section class="view hidden" id="view-calendar">
+      <header class="view-header">
+        <h1>Calendar</h1>
+        <p class="subtext">Green = win day, red = loss day, grey = no trades. Days with 3+ trades are flagged.</p>
+      </header>
+      <div class="calendar-controls">
+        <button id="calPrev">&larr;</button>
+        <span id="calLabel">—</span>
+        <button id="calNext">&rarr;</button>
+      </div>
+      <div class="calendar-grid" id="calendarGrid"></div>
+    </section>
+
+    <!-- TAG ANALYSIS VIEW -->
+    <section class="view hidden" id="view-tags">
+      <header class="view-header">
+        <h1>Tag Analysis</h1>
+        <p class="subtext">Which setups are actually working.</p>
+      </header>
+      <div class="table-wrap">
+        <table class="trade-table" id="tagTable">
+          <thead>
+            <tr>
+              <th>Setup Tag</th>
+              <th>Trades</th>
+              <th>Win Rate</th>
+              <th>Net P&L</th>
+              <th>Avg R:R</th>
+            </tr>
+          </thead>
+          <tbody id="tagTableBody"></tbody>
+        </table>
+        <p class="empty-note" id="tagEmptyNote">No tagged trades yet.</p>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- NEW TRADE MODAL -->
+<div class="modal-overlay hidden" id="tradeModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Log a Trade</h2>
+      <button class="modal-close" id="modalClose">&times;</button>
+    </div>
+    <form id="tradeForm" class="modal-body">
+      <div class="form-grid">
+        <label>Date
+          <input type="date" name="date" required>
+        </label>
+        <label>Symbol
+          <input type="text" name="symbol" placeholder="XAUUSD" required>
+        </label>
+        <label>Side
+          <select name="side">
+            <option value="Long">Long</option>
+            <option value="Short">Short</option>
+          </select>
+        </label>
+        <label>Session
+          <select name="session">
+            <option value="Asia">Asia</option>
+            <option value="London">London</option>
+            <option value="New York">New York</option>
+          </select>
+        </label>
+        <label>Entry Price
+          <input type="number" step="any" name="entry" required>
+        </label>
+        <label>Exit Price
+          <input type="number" step="any" name="exit" required>
+        </label>
+        <label>Stop Loss
+          <input type="number" step="any" name="stop" required>
+        </label>
+        <label>Position Size
+          <input type="number" step="any" name="size" required>
+        </label>
+        <label>Setup Tag
+          <input type="text" name="setup" placeholder="e.g. Order Block, FVG, Liquidity Sweep">
+        </label>
+        <label>Mistake Tag
+          <input type="text" name="mistake" placeholder="e.g. Early entry, No confirmation">
+        </label>
+        <label>Rating (1-5)
+          <input type="number" name="rating" min="1" max="5" value="3">
+        </label>
+        <label class="full-width">Notes
+          <textarea name="notes" rows="3" placeholder="Why you took it, how it played out..."></textarea>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="cancelTrade">Cancel</button>
+        <button type="submit" class="btn-primary">Save Trade</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
