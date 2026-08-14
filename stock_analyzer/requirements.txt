@@ -1,0 +1,12 @@
+streamlit==1.38.0
+feedparser==6.0.11
+yfinance==0.2.43
+vaderSentiment==3.3.2
+pandas==2.2.2
+pip install plotly
+pip install anthropic
+pip install --upgrade yfinance
+pip install curl_cffi [helper]
+STOCKPRO2024
+cd stock_analyzer
+ python -m streamlit run app.py
