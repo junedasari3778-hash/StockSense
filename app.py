@@ -622,26 +622,49 @@ with st.sidebar:
 # collapse button in the parent document when the page changes on a
 # small screen. Harmless no-op if the browser blocks parent access --
 # the big mint < close button remains as fallback.
+#
+# Why a nonce: components.html with byte-identical HTML is reused by
+# Streamlit and its <script> does NOT re-run -- that is why auto-close
+# worked only the first time. A per-change counter makes the HTML
+# unique on every page change, forcing the iframe to reload and the
+# script to execute every time.
 _prev_page = st.session_state.get("_ss_prev_page")
 if _prev_page is not None and _prev_page != st.session_state["ss_page"]:
+    _close_nonce = st.session_state.get("_ss_close_nonce", 0) + 1
+    st.session_state["_ss_close_nonce"] = _close_nonce
     components.html(
         """<script>
-        setTimeout(function(){
-          try{
-            if(window.parent.innerWidth<=860){
+        // stocksense-autoclose nonce=__NONCE__ page=__PAGE__
+        (function(){
+          var clicked=false;
+          function tryClose(){
+            if(clicked) return;
+            try{
+              if(window.parent.innerWidth>860) return;
               var d=window.parent.document;
-              var btn=d.querySelector(
-                '[data-testid="stSidebarCollapseButton"] button') ||
-                d.querySelector('[data-testid="stSidebarCollapseButton"]');
               var sb=d.querySelector('[data-testid="stSidebar"]');
-              if(btn && sb && sb.getAttribute('aria-expanded')!=='false'){
-                btn.click();
-              }
-              window.parent.scrollTo(0,0);
-            }
-          }catch(e){}
-        },350);
-        </script>""", height=0)
+              if(!sb) return;
+              var expanded=sb.getAttribute('aria-expanded');
+              var rect=sb.getBoundingClientRect();
+              var isOpen=(expanded==='true') ||
+                (expanded===null && rect.width>40 && rect.right>40);
+              if(!isOpen) return;
+              var btn=d.querySelector(
+                    '[data-testid="stSidebarCollapseButton"] button') ||
+                  d.querySelector(
+                    'button[data-testid="stSidebarCollapseButton"]') ||
+                  d.querySelector('[data-testid="stSidebarCollapseButton"]') ||
+                  sb.querySelector('button[kind="header"]');
+              if(btn){ clicked=true; btn.click();
+                       window.parent.scrollTo(0,0); }
+            }catch(e){}
+          }
+          [100,400,900,1600].forEach(function(ms){
+            setTimeout(tryClose,ms); });
+        })();
+        </script>""".replace("__NONCE__", str(_close_nonce))
+                    .replace("__PAGE__", st.session_state["ss_page"]),
+        height=0)
 st.session_state["_ss_prev_page"] = st.session_state["ss_page"]
 
 page = st.session_state["ss_page"]
