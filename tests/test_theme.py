@@ -101,3 +101,38 @@ class Theme(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ChartThemeFixes(unittest.TestCase):
+    def test_plotly_theme_none_and_explicit_axis_fonts(self):
+        # Streamlit default plotly theme repainted axis text white in Light
+        self.assertGreaterEqual(SRC.count("theme=None"), 3)
+        self.assertIn('tickfont=dict(color=CHART["muted"]', SRC)
+        self.assertIn('titlefont=dict(color=CHART["muted"]', SRC)
+        self.assertIn('font=dict(color=CHART["muted"], size=11)', SRC)  # legend
+        self.assertIn('_axis("Price (₹)"', SRC)
+        self.assertIn('_axis("Date")', SRC)
+        self.assertIn('_axis("Volume"', SRC)
+
+    def test_theme_label_visible(self):
+        block = SRC[SRC.index('st.radio("Theme"'):SRC.index('st.radio("Theme"')+300]
+        self.assertNotIn("label_visibility", block)
+        self.assertIn('[data-testid="stWidgetLabel"] p', SRC)
+
+    def test_sentiment_history_no_scalar_dict_line_chart(self):
+        self.assertNotIn('st.line_chart({h["day"]', SRC)
+        self.assertIn("sentiment_history_chart(data[\"news\"][\"history\"])", SRC)
+        start = SRC.index("def sentiment_history_points")
+        end = SRC.index("def sentiment_history_chart")
+        ns = {}
+        exec(SRC[start:end], ns)
+        pts = ns["sentiment_history_points"]([
+            {"day": "2026-12-21", "sentiment_score": "60"},
+            {"day": "2026-12-20", "sentiment_score": 55},
+            {"day": None, "sentiment_score": 50},
+            {"day": "2026-12-22", "sentiment_score": None},
+            {"day": "2026-12-23", "sentiment_score": "bad"},
+            None,
+        ])
+        self.assertEqual(pts, [("2026-12-20", 55.0), ("2026-12-21", 60.0)])
+        self.assertEqual(ns["sentiment_history_points"](None), [])

@@ -368,7 +368,12 @@ input::placeholder,textarea::placeholder{color:var(--faint)!important;opacity:1}
   padding:.38rem .6rem!important;background:var(--panel)}
 .st-key-ss_theme label:has(input:checked){
   background:var(--mint-dim)!important;border-color:var(--mint)!important}
-.st-key-ss_theme label p{font-size:.86rem!important}
+.st-key-ss_theme label p{font-size:.86rem!important;color:var(--muted)!important}
+.st-key-ss_theme label:has(input:checked) p{color:var(--ink)!important}
+.st-key-ss_theme [data-testid="stWidgetLabel"] p,
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p{
+  color:var(--muted)!important;font-size:.72rem;text-transform:uppercase;
+  letter-spacing:.14em;font-weight:600}
 
 /* skeleton loading: quiet charcoal shimmer, one mint top bar.
    Only for large content areas (stock header/chart/cards, search
@@ -578,6 +583,79 @@ def heatmap_tiles(rows):
                 unsafe_allow_html=True)
 
 
+
+def _axis(title=None, **extra):
+    """Plotly axis with explicit theme colours on every text element.
+
+    Streamlit's default Plotly theme can repaint axis text for its own
+    (dark) config, which made ticks/titles white-on-white in Light.
+    Charts therefore pass theme=None and set tickfont/titlefont/line
+    colours explicitly from the active StockSense theme.
+    """
+    axis = dict(gridcolor=CHART["grid"], zeroline=False,
+                linecolor=CHART["grid"], tickfont=dict(color=CHART["muted"], size=11),
+                titlefont=dict(color=CHART["muted"], size=11))
+    if title:
+        axis["title"] = dict(text=title,
+                             font=dict(color=CHART["muted"], size=11))
+    axis.update(extra)
+    return axis
+
+
+def sentiment_history_points(history):
+    """Sanitise sentiment history for charting.
+
+    The old code passed {day: score} to st.line_chart, which treats dict
+    keys as columns and scalar values as column data -> TypeError.
+    Return sorted (day:str, score:float) pairs, skipping bad rows.
+    """
+    points = []
+    for row in history or []:
+        try:
+            day = str(row.get("day") or "").strip()
+            score = float(row.get("sentiment_score"))
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if day:
+            points.append((day, score))
+    return sorted(points)
+
+
+def sentiment_history_chart(history):
+    points = sentiment_history_points(history)
+    if not points:
+        st.caption("No sentiment history points yet.")
+        return
+    if len(points) == 1:
+        st.caption(f"Sentiment on {points[0][0]}: {points[0][1]:.0f}/100 "
+                   "(one day so far — chart appears after more days).")
+        return
+    try:
+        import plotly.graph_objects as go
+    except Exception:
+        st.line_chart({"Sentiment score": [v for _, v in points]})
+        st.caption("Sentiment score by day: " +
+                   ", ".join(d for d, _ in points))
+        return
+    fig = go.Figure(go.Scatter(
+        x=[d for d, _ in points], y=[v for _, v in points],
+        name="Sentiment score", mode="lines+markers",
+        line=dict(color=CHART["mint"], width=2),
+        marker=dict(color=CHART["mint"], size=5)))
+    fig.update_layout(
+        height=260, margin=dict(l=8, r=8, t=24, b=8),
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color=CHART["muted"], size=11),
+        legend=dict(orientation="h", y=1.12, x=0,
+                    font=dict(color=CHART["muted"], size=11)),
+        hoverlabel=dict(bgcolor=THEMES[CURRENT_THEME]["--panel"],
+                        font=dict(color=CHART["ink"])),
+        xaxis=_axis("Date"), yaxis=_axis("Sentiment score", side="right",
+                                         range=[0, 100]))
+    st.plotly_chart(fig, use_container_width=True, theme=None,
+                    config={"displayModeBar": False})
+
+
 def price_chart(chart, tech, key, show_overlays=True, title="Price chart"):
     """One beautiful chart. Plotly if available, line_chart fallback."""
     candles = chart["candles"]
@@ -594,11 +672,19 @@ def price_chart(chart, tech, key, show_overlays=True, title="Price chart"):
         import plotly.graph_objects as go
         from plotly.subplots import make_subplots
     except Exception:
-        series = {"Close": [c["close"] for c in candles]}
+        def _nums(values):
+            out = []
+            for v in values or []:
+                try:
+                    out.append(float(v))
+                except (TypeError, ValueError):
+                    out.append(None)
+            return out
+        series = {"Close": _nums([c["close"] for c in candles])}
         if show_sma:
-            series["SMA 20"] = tech["series"]["sma_20"]
+            series["SMA 20"] = _nums(tech["series"]["sma_20"])
         if show_ema:
-            series["EMA 20"] = tech["series"]["ema_20"]
+            series["EMA 20"] = _nums(tech["series"]["ema_20"])
         st.line_chart(series)
         st.caption(f"{title} · Price (₹) by date · as of "
                    f"{str(chart.get('as_of') or '—')[:16].replace('T', ' ')}")
@@ -647,20 +733,20 @@ def price_chart(chart, tech, key, show_overlays=True, title="Price chart"):
         showlegend=True, hovermode="x unified",
         hoverlabel=dict(bgcolor=THEMES[CURRENT_THEME]["--panel"],
                         font=dict(color=CHART["ink"])),
-        legend=dict(orientation="h", y=1.14, x=0, font=dict(size=11)),
-        xaxis=dict(title="Date" if not show_vol else None,
-                   gridcolor=CHART["grid"], zeroline=False,
-                   rangeslider=dict(visible=False)),
-        yaxis=dict(title="Price (₹)",
-                   gridcolor=CHART["grid"], zeroline=False,
-                   side="right", tickprefix="₹"))
+        legend=dict(orientation="h", y=1.14, x=0,
+                    font=dict(color=CHART["muted"], size=11)),
+        xaxis=_axis("Date" if not show_vol else None,
+                    rangeslider=dict(visible=False)),
+        yaxis=_axis("Price (₹)", side="right", tickprefix="₹"))
     if show_vol:
-        fig.update_xaxes(title_text="Date",
-                         gridcolor=CHART["grid"], row=2, col=1)
-        fig.update_yaxes(title_text="Volume",
-                         gridcolor=CHART["grid"], zeroline=False,
-                         side="right", row=2, col=1)
-    st.plotly_chart(fig, use_container_width=True,
+        fig.update_xaxes(**_axis("Date"), row=2, col=1)
+        fig.update_yaxes(**_axis("Volume", side="right"), row=2, col=1)
+        # top subplot axes too (shared x still paints its own ticks)
+        fig.update_xaxes(tickfont=dict(color=CHART["muted"], size=11),
+                         linecolor=CHART["grid"], row=1, col=1)
+        fig.update_yaxes(tickfont=dict(color=CHART["muted"], size=11),
+                         linecolor=CHART["grid"], row=1, col=1)
+    st.plotly_chart(fig, use_container_width=True, theme=None,
                     config={"displayModeBar": False})
     st.caption(f"As of {str(chart.get('as_of') or '—')[:16].replace('T', ' ')} · "
                "Indicators describe the chart; they are not signals.")
@@ -789,7 +875,6 @@ with st.sidebar:
                 '<div class="ss-brandsub">Indian stock analysis · Free</div>',
                 unsafe_allow_html=True)
     st.radio("Theme", ["Dark", "Light"], key="ss_theme", horizontal=True,
-             label_visibility="collapsed",
              help="Dark is the default. Light is equally supported -- "
                   "cards, charts, search and tables all follow it.")
     show_admin = False
@@ -1132,8 +1217,7 @@ elif page == "Stock Analysis":
         st.caption("Spike check: " + data["news"]["spike"]["explanation"])
         if data["news"]["history"]:
             st.markdown("## Sentiment history")
-            st.line_chart({h["day"]: h["sentiment_score"]
-                           for h in data["news"]["history"]})
+            sentiment_history_chart(data["news"]["history"])
         st.markdown("## Headline evidence")
         if not data["news"]["evidence"]:
             empty_state("No matched headlines yet",
@@ -1452,13 +1536,13 @@ elif page == "Compare":
                 height=380, margin=dict(l=8, r=8, t=12, b=8),
                 paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                 font=dict(color=CHART["muted"], size=11),
-                legend=dict(orientation="h", y=1.12),
+                legend=dict(orientation="h", y=1.12,
+                            font=dict(color=CHART["muted"], size=11)),
                 hoverlabel=dict(bgcolor=THEMES[CURRENT_THEME]["--panel"],
                                 font=dict(color=CHART["ink"])),
-                xaxis=dict(gridcolor=CHART["grid"], zeroline=False),
-                yaxis=dict(gridcolor=CHART["grid"], zeroline=False,
-                           side="right"))
-            st.plotly_chart(fig, use_container_width=True,
+                xaxis=_axis("Date"),
+                yaxis=_axis("Rebased to 100", side="right"))
+            st.plotly_chart(fig, use_container_width=True, theme=None,
                             config={"displayModeBar": False})
         except Exception:
             st.line_chart(result["rebased_series"])

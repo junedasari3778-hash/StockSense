@@ -135,7 +135,7 @@ tests/                  Offline unit tests (stdlib unittest)
 python -m unittest discover -s tests -v
 ```
 
-74 offline tests covering matching, advanced search, skeleton loading, dark/light themes,
+77 offline tests covering matching, advanced search, skeleton loading, dark/light themes,
 sentiment, technicals, ingestion safety, features and auth.
 
 ## Roadmap
