@@ -31,9 +31,18 @@ from stocksense.ui_format import (data_badge, fmt_inr, fmt_num, fmt_pct,
 
 st.set_page_config(page_title="StockSense", page_icon="◐", layout="wide",
                    initial_sidebar_state="expanded")
-db.init_db()
-features.seed_demo_events_ipos()
-universe = default_universe()
+
+
+@st.cache_resource(show_spinner=False)
+def _bootstrap():
+    """One-time DB init + universe load per server process (not per rerun),
+    so Streamlit Cloud cold start renders Market Home fast."""
+    db.init_db()
+    features.seed_demo_events_ipos()
+    return default_universe()
+
+
+universe = _bootstrap()
 
 # ------------------------------------------------------------------ design
 # Quiet expensive: charcoal, off-white, one mint accent, hairline borders.

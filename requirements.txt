@@ -1,10 +1,8 @@
-# Core UI (all analysis logic + tests need only the standard library)
-streamlit>=1.38.0
-# Minimal premium chart (line/candles + volume). If Plotly is missing,
-# app.py falls back to Streamlit's built-in line chart automatically.
-plotly>=5.24.0
-# Optional delayed prototype price provider (Yahoo Finance). Delayed data,
-# college-prototype only, not licensed for public redistribution.
-# Enable in the sidebar ("Delayed (Yahoo Finance)") or with
-# STOCKSENSE_PROVIDER=yfinance. Without it, StockSense uses labelled demo prices.
-yfinance>=0.2.50
+# Pinned for reliable Streamlit Community Cloud builds on Python 3.12.
+# Unpinned latest + Python 3.14 caused stuck/slow public deploys.
+streamlit==1.40.2
+plotly==5.24.1
+# yfinance intentionally NOT in public deploy requirements: it pulls heavy
+# pandas/numpy stacks and slows/fails cloud builds. app.py lazy-imports it
+# and falls back to clearly-labelled demo prices when unavailable.
+# For local delayed prototype data: pip install yfinance
