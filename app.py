@@ -592,7 +592,7 @@ def _axis(title=None, **extra):
     Charts therefore pass theme=None and set tickfont/titlefont/line
     colours explicitly from the active StockSense theme.
     """
-    axis = dict(gridcolor=CHART["grid"], zeroline=False,
+    axis = dict(automargin=True, gridcolor=CHART["grid"], zeroline=False,
                 linecolor=CHART["grid"], tickfont=dict(color=CHART["muted"], size=11),
                 titlefont=dict(color=CHART["muted"], size=11))
     if title:
@@ -643,14 +643,15 @@ def sentiment_history_chart(history):
         line=dict(color=CHART["mint"], width=2),
         marker=dict(color=CHART["mint"], size=5)))
     fig.update_layout(
-        height=260, margin=dict(l=8, r=8, t=24, b=8),
+        height=260, margin=dict(l=12, r=56, t=36, b=48),
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
         font=dict(color=CHART["muted"], size=11),
-        legend=dict(orientation="h", y=1.12, x=0,
+        legend=dict(orientation="h", y=1.14, x=1, xanchor="right",
                     font=dict(color=CHART["muted"], size=11)),
         hoverlabel=dict(bgcolor=THEMES[CURRENT_THEME]["--panel"],
                         font=dict(color=CHART["ink"])),
-        xaxis=_axis("Date"), yaxis=_axis("Sentiment score", side="right",
+        xaxis=_axis("Date", nticks=6, tickangle=-30, tickformat="%d %b"),
+        yaxis=_axis("Sentiment score", side="right",
                                          range=[0, 100]))
     st.plotly_chart(fig, use_container_width=True, theme=None,
                     config={"displayModeBar": False})
@@ -692,8 +693,8 @@ def price_chart(chart, tech, key, show_overlays=True, title="Price chart"):
     times = [c["time"] for c in candles]
     closes = [c["close"] for c in candles]
     fig = make_subplots(rows=2 if show_vol else 1, cols=1, shared_xaxes=True,
-                        row_heights=[0.82, 0.18] if show_vol else [1],
-                        vertical_spacing=0.03)
+                        row_heights=[0.78, 0.22] if show_vol else [1],
+                        vertical_spacing=0.09)
     if kind == "Candles":
         fig.add_trace(go.Candlestick(
             x=times, open=[c["open"] for c in candles],
@@ -725,24 +726,35 @@ def price_chart(chart, tech, key, show_overlays=True, title="Price chart"):
                              name="Volume", marker_color=colours,
                              marker_line_width=0), row=2, col=1)
     fig.update_layout(
-        title=dict(text=title, x=0, font=dict(color=CHART["ink"], size=14)),
-        height=450, margin=dict(l=8, r=8, t=52, b=8),
+        title=dict(text=title, x=0, xanchor="left", y=0.98, yanchor="top",
+                   font=dict(color=CHART["ink"], size=14)),
+        height=470, margin=dict(l=12, r=76, t=72, b=64),
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
         font=dict(color=CHART["muted"], size=11,
                   family="-apple-system,Segoe UI,Inter,Roboto,sans-serif"),
         showlegend=True, hovermode="x unified",
         hoverlabel=dict(bgcolor=THEMES[CURRENT_THEME]["--panel"],
                         font=dict(color=CHART["ink"])),
-        legend=dict(orientation="h", y=1.14, x=0,
+        legend=dict(orientation="h", y=1.10, x=1, xanchor="right",
+                    yanchor="bottom",
                     font=dict(color=CHART["muted"], size=11)),
-        xaxis=_axis("Date" if not show_vol else None,
+        xaxis=_axis("Date" if not show_vol else None, nticks=6,
+                    tickangle=-30, tickformat="%d %b",
+                    showticklabels=not show_vol,
                     rangeslider=dict(visible=False)),
-        yaxis=_axis("Price (₹)", side="right", tickprefix="₹"))
+        yaxis=_axis("Price (₹)", side="right", tickprefix="₹",
+                    tickformat=".3s", nticks=7))
     if show_vol:
-        fig.update_xaxes(**_axis("Date"), row=2, col=1)
-        fig.update_yaxes(**_axis("Volume", side="right"), row=2, col=1)
-        # top subplot axes too (shared x still paints its own ticks)
-        fig.update_xaxes(tickfont=dict(color=CHART["muted"], size=11),
+        fig.update_xaxes(**_axis("Date", nticks=6, tickangle=-30,
+                                 tickformat="%d %b"),
+                         row=2, col=1)
+        fig.update_yaxes(**_axis("Volume", side="right",
+                                 tickformat=".3s", nticks=4),
+                         row=2, col=1)
+        # Date ticks belong only under the volume row; painting them
+        # on the price row overlapped the volume bars.
+        fig.update_xaxes(showticklabels=False, ticks="",
+                         tickfont=dict(color=CHART["muted"], size=11),
                          linecolor=CHART["grid"], row=1, col=1)
         fig.update_yaxes(tickfont=dict(color=CHART["muted"], size=11),
                          linecolor=CHART["grid"], row=1, col=1)
@@ -874,7 +886,9 @@ with st.sidebar:
     st.markdown('<div class="ss-brand">Stock<span>Sense</span></div>'
                 '<div class="ss-brandsub">Indian stock analysis · Free</div>',
                 unsafe_allow_html=True)
+    st.markdown("### Theme")
     st.radio("Theme", ["Dark", "Light"], key="ss_theme", horizontal=True,
+             label_visibility="collapsed",
              help="Dark is the default. Light is equally supported -- "
                   "cards, charts, search and tables all follow it.")
     show_admin = False
@@ -1533,15 +1547,16 @@ elif page == "Compare":
                     y=series, name=sym, mode="lines",
                     line=dict(color=colours[i % len(colours)], width=2)))
             fig.update_layout(
-                height=380, margin=dict(l=8, r=8, t=12, b=8),
+                height=380, margin=dict(l=12, r=72, t=44, b=56),
                 paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                 font=dict(color=CHART["muted"], size=11),
-                legend=dict(orientation="h", y=1.12,
+                legend=dict(orientation="h", y=1.12, x=1, xanchor="right",
                             font=dict(color=CHART["muted"], size=11)),
                 hoverlabel=dict(bgcolor=THEMES[CURRENT_THEME]["--panel"],
                                 font=dict(color=CHART["ink"])),
-                xaxis=_axis("Date"),
-                yaxis=_axis("Rebased to 100", side="right"))
+                xaxis=_axis("Date", nticks=6, tickangle=-30),
+                yaxis=_axis("Rebased to 100", side="right",
+                            tickformat=".3s", nticks=7))
             st.plotly_chart(fig, use_container_width=True, theme=None,
                             config={"displayModeBar": False})
         except Exception:

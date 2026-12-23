@@ -111,13 +111,29 @@ class ChartThemeFixes(unittest.TestCase):
         self.assertIn('titlefont=dict(color=CHART["muted"]', SRC)
         self.assertIn('font=dict(color=CHART["muted"], size=11)', SRC)  # legend
         self.assertIn('_axis("Price (₹)"', SRC)
-        self.assertIn('_axis("Date")', SRC)
+        self.assertIn('_axis("Date", nticks=6', SRC)
         self.assertIn('_axis("Volume"', SRC)
 
     def test_theme_label_visible(self):
+        # Heading carries the label; the radio widget label rendered as
+        # an empty invisible pill in the sidebar, so it is collapsed.
+        self.assertIn('st.markdown("### Theme")', SRC)
         block = SRC[SRC.index('st.radio("Theme"'):SRC.index('st.radio("Theme"')+300]
-        self.assertNotIn("label_visibility", block)
-        self.assertIn('[data-testid="stWidgetLabel"] p', SRC)
+        self.assertIn('label_visibility="collapsed"', block)
+        self.assertLess(SRC.index('st.markdown("### Theme")'),
+                        SRC.index('st.radio("Theme"'))
+
+    def test_chart_ticks_not_clipped_or_overlapping(self):
+        self.assertIn("automargin=True", SRC)
+        self.assertIn("margin=dict(l=12, r=76, t=72, b=64)", SRC)
+        self.assertIn('tickprefix="₹"', SRC)
+        self.assertIn('tickformat=".3s"', SRC)  # ₹2.52k, not ₹2,523.85
+        self.assertIn("nticks=6", SRC)
+        self.assertIn("tickangle=-30", SRC)
+        self.assertIn('tickformat="%d %b"', SRC)
+        self.assertIn("vertical_spacing=0.09", SRC)
+        self.assertIn("showticklabels=False", SRC)  # dates only under volume
+        self.assertIn('xanchor="right"', SRC)  # legend clear of title
 
     def test_sentiment_history_no_scalar_dict_line_chart(self):
         self.assertNotIn('st.line_chart({h["day"]', SRC)
