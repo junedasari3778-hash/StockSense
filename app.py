@@ -227,6 +227,32 @@ hr{border-color:var(--line)!important;margin:2rem 0}
 @media(max-width:760px){.ss-hero{font-size:2.15rem}
   .block-container{padding:1.6rem 1.1rem 3rem}
   .ss-stat+.ss-stat{border-left:none;padding-left:0}}
+
+/* mobile navigation: hidden on desktop, obvious on phones */
+.st-key-ss_mobile_nav{display:none}
+@media(max-width:860px){
+  .block-container{padding-top:4.2rem}
+  .st-key-ss_mobile_nav{display:block;border:1px solid var(--line2);
+    border-radius:16px;background:var(--panel2);
+    padding:1rem 1rem .6rem;margin-bottom:1.4rem}
+  .ss-mobile-brand{font-size:1.15rem;font-weight:700;letter-spacing:-.03em;
+    color:var(--ink)}
+  .ss-mobile-brand span{color:var(--mint)}
+  .ss-mobile-hint{color:var(--faint);font-size:.8rem;margin:.2rem 0 .8rem}
+  .st-key-ss_mobile_nav [data-testid="stSelectbox"] label p{
+    color:var(--faint);font-size:.7rem;text-transform:uppercase;
+    letter-spacing:.14em;font-weight:600}
+  /* collapsed sidebar button: big, branded, easy to tap */
+  [data-testid="stSidebarCollapsedControl"],
+  [data-testid="stExpandSidebarButton"]{
+    display:flex!important;align-items:center;justify-content:center;
+    width:44px;height:44px;top:.7rem!important;left:.7rem!important;
+    background:var(--panel)!important;color:var(--mint)!important;
+    border:1px solid rgba(127,216,190,.45)!important;border-radius:12px!important;
+    box-shadow:0 4px 18px rgba(0,0,0,.45);z-index:1000001!important}
+  [data-testid="stSidebarCollapsedControl"] svg,
+  [data-testid="stExpandSidebarButton"] svg{width:22px;height:22px}
+}
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
@@ -437,6 +463,35 @@ def footer():
 
 
 # ------------------------------------------------------------------ sidebar
+PAGES = ["Market Home", "Stock Analysis", "Compare", "Screener",
+         "Watchlists", "Alerts", "Portfolio", "Events & IPO", "Methodology"]
+PROVIDER_CHOICES = ["Demo prices", "Delayed (Yahoo Finance)"]
+st.session_state.setdefault("ss_page", "Market Home")
+st.session_state.setdefault("ss_page_mobile", st.session_state["ss_page"])
+st.session_state.setdefault(
+    "ss_provider",
+    "Delayed (Yahoo Finance)" if selected_provider_name() == "yfinance"
+    else "Demo prices")
+st.session_state.setdefault("ss_provider_mobile",
+                            st.session_state["ss_provider"])
+
+
+def _sync_page_from_sidebar():
+    st.session_state["ss_page_mobile"] = st.session_state["ss_page"]
+
+
+def _sync_page_from_mobile():
+    st.session_state["ss_page"] = st.session_state["ss_page_mobile"]
+
+
+def _sync_provider_from_sidebar():
+    st.session_state["ss_provider_mobile"] = st.session_state["ss_provider"]
+
+
+def _sync_provider_from_mobile():
+    st.session_state["ss_provider"] = st.session_state["ss_provider_mobile"]
+
+
 with st.sidebar:
     st.markdown('<div class="ss-brand">Stock<span>Sense</span></div>'
                 '<div class="ss-brandsub">Indian stock analysis · Free</div>',
@@ -444,17 +499,21 @@ with st.sidebar:
     show_admin = st.checkbox(
         "Show admin tools", value=os.environ.get("STOCKSENSE_ADMIN") == "1",
         help="Pipeline status and table counts. Hidden from normal users.")
-    pages = ["Market Home", "Stock Analysis", "Compare", "Screener",
-             "Watchlists", "Alerts", "Portfolio", "Events & IPO", "Methodology"]
+    pages = list(PAGES)
     if show_admin:
         pages.append("Admin Status")
-    page = st.radio("Go to", pages, label_visibility="collapsed")
+    if st.session_state["ss_page"] not in pages:
+        st.session_state["ss_page"] = "Market Home"
+        st.session_state["ss_page_mobile"] = "Market Home"
+    page = st.radio("Go to", pages, key="ss_page",
+                    on_change=_sync_page_from_sidebar,
+                    label_visibility="collapsed")
 
     st.markdown("### Price data")
     provider_choice = st.radio(
         "Chart prices",
-        ["Demo prices", "Delayed (Yahoo Finance)"],
-        index=1 if selected_provider_name() == "yfinance" else 0,
+        PROVIDER_CHOICES,
+        key="ss_provider", on_change=_sync_provider_from_sidebar,
         help="Demo = synthetic prices for testing the app. Delayed = Yahoo "
              "Finance via yfinance, delayed and prototype-only — never "
              "real-time. If delayed data fails, demo prices are shown and "
@@ -537,6 +596,32 @@ with st.sidebar:
     user_id = st.session_state.get("user", {}).get("id", auth.GUEST_USER_ID)
     st.caption("Local accounts with user isolation. Public deployment still "
                "needs HTTPS, rate limiting and licensed data.")
+
+
+# ------------------------------------------------------- mobile navigation
+# Streamlit collapses the sidebar on phones, so give phone users an obvious
+# in-page menu. CSS shows this bar only on small screens; desktop is
+# unchanged. Both menus write to the same synced session state.
+with st.container(key="ss_mobile_nav"):
+    st.markdown('<div class="ss-mobile-brand">Stock<span>Sense</span></div>'
+                '<div class="ss-mobile-hint">Indian stock analysis · Free. '
+                'Use the menu below, or tap the mint &raquo; button at the '
+                'top-left for account and news refresh.</div>',
+                unsafe_allow_html=True)
+    if st.session_state["ss_page_mobile"] not in pages:
+        st.session_state["ss_page_mobile"] = st.session_state["ss_page"]
+    st.selectbox("Go to", pages, key="ss_page_mobile",
+                 on_change=_sync_page_from_mobile)
+    with st.expander("Price data"):
+        st.radio("Chart prices", PROVIDER_CHOICES, horizontal=True,
+                 key="ss_provider_mobile",
+                 on_change=_sync_provider_from_mobile,
+                 help="Demo = synthetic prices, clearly labelled. Delayed = "
+                      "Yahoo Finance, delayed and prototype-only, never "
+                      "real-time.")
+        st.caption("Demo prices are synthetic and labelled. Delayed prices "
+                   "are Yahoo Finance, prototype-only.")
+page = st.session_state["ss_page"]
 
 
 def pick_stock(key="stock", label="Search any stock"):
