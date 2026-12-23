@@ -19,6 +19,7 @@ import os
 from pathlib import Path
 
 import streamlit as st
+import streamlit.components.v1 as components
 
 from stocksense import analysis, auth, db, features, methodology, news_pipeline, providers
 from stocksense.config import DISCLAIMER, RSS_FEED_SOURCES
@@ -237,31 +238,26 @@ hr{border-color:var(--line)!important;margin:2rem 0}
   .block-container{padding:1.6rem 1.1rem 3rem}
   .ss-stat+.ss-stat{border-left:none;padding-left:0}}
 
-/* mobile navigation: hidden on desktop, obvious on phones */
-.st-key-ss_mobile_nav{display:none}
+/* phones: sidebar is the ONLY navigation (Juned preference).
+   Keep it, make open/close buttons big and obvious, narrower drawer. */
 @media(max-width:860px){
-  /* ONE navigation on phones: in-page menu only, no sidebar at all */
-  [data-testid="stSidebar"],[data-testid="stSidebarCollapsedControl"],
-  [data-testid="stExpandSidebarButton"],[data-testid="stSidebarCollapseButton"]{
-    display:none!important}
   .block-container{padding:1.2rem 1rem 3rem!important;max-width:100%!important;
     box-sizing:border-box;overflow-x:hidden}
-  .st-key-ss_mobile_nav{display:block;border:1px solid var(--line2);
-    border-radius:16px;background:var(--panel2);box-sizing:border-box;
-    width:100%;max-width:100%;overflow:hidden;
-    padding:1rem 1rem .6rem;margin-bottom:1.4rem}
-  .st-key-ss_mobile_nav *{box-sizing:border-box;max-width:100%}
-  .st-key-ss_mobile_nav [data-testid="stSelectbox"],
-  .st-key-ss_mobile_nav [data-testid="stSelectbox"]>div,
-  .st-key-ss_mobile_nav [data-baseweb="select"]{width:100%!important;
-    max-width:100%!important;min-width:0!important}
-  .ss-mobile-brand{font-size:1.15rem;font-weight:700;letter-spacing:-.03em;
-    color:var(--ink)}
-  .ss-mobile-brand span{color:var(--mint)}
-  .ss-mobile-hint{color:var(--faint);font-size:.8rem;margin:.2rem 0 .8rem}
-  .st-key-ss_mobile_nav [data-testid="stSelectbox"] label p{
-    color:var(--faint);font-size:.7rem;text-transform:uppercase;
-    letter-spacing:.14em;font-weight:600}
+  [data-testid="stSidebar"]{min-width:78vw!important;max-width:320px!important;
+    width:78vw!important;box-shadow:0 0 60px rgba(0,0,0,.6)}
+  [data-testid="stSidebarCollapsedControl"],
+  [data-testid="stExpandSidebarButton"]{
+    display:flex!important;visibility:visible!important;opacity:1!important;
+    background:var(--panel)!important;border:1px solid var(--mint)!important;
+    border-radius:12px!important;width:48px!important;height:48px!important;
+    top:.7rem!important;left:.7rem!important;z-index:1000001!important;
+    align-items:center;justify-content:center;color:var(--mint)!important}
+  [data-testid="stSidebarCollapseButton"]{
+    background:var(--mint-dim)!important;border:1px solid var(--mint)!important;
+    border-radius:10px!important;width:44px!important;height:44px!important;
+    color:var(--mint)!important}
+  [data-testid="stSidebar"] [data-testid="stRadio"] label{
+    padding:.85rem .8rem!important}
 }
 </style>
 """
@@ -489,29 +485,18 @@ PAGES = ["Market Home", "Stock Analysis", "Compare", "Screener",
          "Watchlists", "Alerts", "Portfolio", "Events & IPO", "Methodology"]
 PROVIDER_CHOICES = ["Demo prices", "Delayed (Yahoo Finance)"]
 st.session_state.setdefault("ss_page", "Market Home")
-st.session_state.setdefault("ss_page_mobile", st.session_state["ss_page"])
 st.session_state.setdefault(
     "ss_provider",
     "Delayed (Yahoo Finance)" if selected_provider_name() == "yfinance"
     else "Demo prices")
-st.session_state.setdefault("ss_provider_mobile",
-                            st.session_state["ss_provider"])
 
 
-def _sync_page_from_sidebar():
-    st.session_state["ss_page_mobile"] = st.session_state["ss_page"]
 
 
-def _sync_page_from_mobile():
-    st.session_state["ss_page"] = st.session_state["ss_page_mobile"]
 
 
-def _sync_provider_from_sidebar():
-    st.session_state["ss_provider_mobile"] = st.session_state["ss_provider"]
 
 
-def _sync_provider_from_mobile():
-    st.session_state["ss_provider"] = st.session_state["ss_provider_mobile"]
 
 
 def _render_news_account(prefix, nested=False):
@@ -548,8 +533,7 @@ def _render_news_account(prefix, nested=False):
             news_pipeline.FixtureFetcher(news_pipeline.DEMO_ARTICLES), universe)
         st.success(f"Demo news loaded: {report['published']} headline matches.")
         st.rerun()
-    # Expanders may not be nested: when this renders inside the mobile
-    # "News & account" expander, show RSS sources as plain captions.
+    # Expanders may not be nested; nested=True renders plain captions.
     if nested:
         st.caption("RSS sources: " +
                    ", ".join(feed["name"] for feed in RSS_FEED_SOURCES))
@@ -608,16 +592,14 @@ with st.sidebar:
         pages.append("Admin Status")
     if st.session_state["ss_page"] not in pages:
         st.session_state["ss_page"] = "Market Home"
-        st.session_state["ss_page_mobile"] = "Market Home"
     page = st.radio("Go to", pages, key="ss_page",
-                    on_change=_sync_page_from_sidebar,
                     label_visibility="collapsed")
 
     st.markdown("### Price data")
     provider_choice = st.radio(
         "Chart prices",
         PROVIDER_CHOICES,
-        key="ss_provider", on_change=_sync_provider_from_sidebar,
+        key="ss_provider",
         help="Demo = synthetic prices for testing the app. Delayed = Yahoo "
              "Finance via yfinance, delayed and prototype-only — never "
              "real-time. If delayed data fails, demo prices are shown and "
@@ -633,30 +615,35 @@ with st.sidebar:
 
     user_id = _render_news_account("sidebar")
 
-# ------------------------------------------------------- mobile navigation
-# Streamlit collapses the sidebar on phones, so give phone users an obvious
-# in-page menu. CSS shows this bar only on small screens; desktop is
-# unchanged. Both menus write to the same synced session state.
-with st.container(key="ss_mobile_nav"):
-    st.markdown('<div class="ss-mobile-brand">Stock<span>Sense</span></div>'
-                '<div class="ss-mobile-hint">Indian stock analysis · Free. '
-                'Use the menu below.</div>',
-                unsafe_allow_html=True)
-    if st.session_state["ss_page_mobile"] not in pages:
-        st.session_state["ss_page_mobile"] = st.session_state["ss_page"]
-    st.selectbox("Go to", pages, key="ss_page_mobile",
-                 on_change=_sync_page_from_mobile)
-    with st.expander("Price data"):
-        st.radio("Chart prices", PROVIDER_CHOICES, horizontal=True,
-                 key="ss_provider_mobile",
-                 on_change=_sync_provider_from_mobile,
-                 help="Demo = synthetic prices, clearly labelled. Delayed = "
-                      "Yahoo Finance, delayed and prototype-only, never "
-                      "real-time.")
-        st.caption("Demo prices are synthetic and labelled. Delayed prices "
-                   "are Yahoo Finance, prototype-only.")
-    with st.expander("News & account"):
-        _render_news_account("mobile", nested=True)
+# ------------------------------------------- mobile sidebar auto-close
+# Juned wants the sidebar (not an in-page menu) on phones, and it should
+# go back by itself after tapping a section so the new page is visible.
+# Streamlit has no native API for this; best-effort JS clicks the real
+# collapse button in the parent document when the page changes on a
+# small screen. Harmless no-op if the browser blocks parent access --
+# the big mint < close button remains as fallback.
+_prev_page = st.session_state.get("_ss_prev_page")
+if _prev_page is not None and _prev_page != st.session_state["ss_page"]:
+    components.html(
+        """<script>
+        setTimeout(function(){
+          try{
+            if(window.parent.innerWidth<=860){
+              var d=window.parent.document;
+              var btn=d.querySelector(
+                '[data-testid="stSidebarCollapseButton"] button') ||
+                d.querySelector('[data-testid="stSidebarCollapseButton"]');
+              var sb=d.querySelector('[data-testid="stSidebar"]');
+              if(btn && sb && sb.getAttribute('aria-expanded')!=='false'){
+                btn.click();
+              }
+              window.parent.scrollTo(0,0);
+            }
+          }catch(e){}
+        },350);
+        </script>""", height=0)
+st.session_state["_ss_prev_page"] = st.session_state["ss_page"]
+
 page = st.session_state["ss_page"]
 if page == "Admin Status" and not ADMIN_ENABLED:
     page = "Market Home"
