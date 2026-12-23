@@ -1,0 +1,10 @@
+# Core UI (all analysis logic + tests need only the standard library)
+streamlit>=1.38.0
+# Minimal premium chart (line/candles + volume). If Plotly is missing,
+# app.py falls back to Streamlit's built-in line chart automatically.
+plotly>=5.24.0
+# Optional delayed prototype price provider (Yahoo Finance). Delayed data,
+# college-prototype only, not licensed for public redistribution.
+# Enable in the sidebar ("Delayed (Yahoo Finance)") or with
+# STOCKSENSE_PROVIDER=yfinance. Without it, StockSense uses labelled demo prices.
+yfinance>=0.2.50

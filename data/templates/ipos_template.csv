@@ -1,0 +1,2 @@
+company_name,symbol,open_date,close_date,price_band,lot_size,exchange,source
+Example Ltd,EXAMPLE,2027-01-10,2027-01-14,100-110,100,NSE,replace-with-source
