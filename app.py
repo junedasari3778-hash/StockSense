@@ -514,7 +514,7 @@ def _sync_provider_from_mobile():
     st.session_state["ss_provider"] = st.session_state["ss_provider_mobile"]
 
 
-def _render_news_account(prefix):
+def _render_news_account(prefix, nested=False):
     st.markdown("### News")
     last = news_pipeline.last_run()
     if last:
@@ -548,11 +548,19 @@ def _render_news_account(prefix):
             news_pipeline.FixtureFetcher(news_pipeline.DEMO_ARTICLES), universe)
         st.success(f"Demo news loaded: {report['published']} headline matches.")
         st.rerun()
-    with st.expander("RSS sources"):
-        for feed in RSS_FEED_SOURCES:
-            st.caption(f"• {feed['name']}")
+    # Expanders may not be nested: when this renders inside the mobile
+    # "News & account" expander, show RSS sources as plain captions.
+    if nested:
+        st.caption("RSS sources: " +
+                   ", ".join(feed["name"] for feed in RSS_FEED_SOURCES))
         st.caption("Headlines link out to the publisher. StockSense stores "
                    "headline, source and time as evidence — not article bodies.")
+    else:
+        with st.expander("RSS sources"):
+            for feed in RSS_FEED_SOURCES:
+                st.caption(f"• {feed['name']}")
+            st.caption("Headlines link out to the publisher. StockSense stores "
+                       "headline, source and time as evidence — not article bodies.")
 
     st.markdown("### Account")
     user = st.session_state.get("user")
@@ -648,7 +656,7 @@ with st.container(key="ss_mobile_nav"):
         st.caption("Demo prices are synthetic and labelled. Delayed prices "
                    "are Yahoo Finance, prototype-only.")
     with st.expander("News & account"):
-        _render_news_account("mobile")
+        _render_news_account("mobile", nested=True)
 page = st.session_state["ss_page"]
 if page == "Admin Status" and not ADMIN_ENABLED:
     page = "Market Home"
