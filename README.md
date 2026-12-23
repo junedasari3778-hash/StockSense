@@ -11,7 +11,7 @@ and more. Analysis only: no trading, no demat linking, no buy/sell advice.
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-stocksense--juned.streamlit.app-7FD8BE?style=for-the-badge)](https://stocksense-juned.streamlit.app/)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.40-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)](https://streamlit.io/)
-[![Tests](https://img.shields.io/badge/Tests-49%20passing-7FD8BE?style=flat-square)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-66%20passing-7FD8BE?style=flat-square)](#testing)
 [![Status](https://img.shields.io/badge/Status-College%20final%20project%20in%20progress-D9B36A?style=flat-square)](#roadmap)
 
 **[Open the live demo →](https://stocksense-juned.streamlit.app/)**
@@ -135,8 +135,8 @@ tests/                  Offline unit tests (stdlib unittest)
 python -m unittest discover -s tests -v
 ```
 
-49 offline tests covering matching, sentiment, technicals, ingestion
-safety, features and auth.
+66 offline tests covering matching, advanced search, skeleton loading,
+sentiment, technicals, ingestion safety, features and auth.
 
 ## Roadmap
 

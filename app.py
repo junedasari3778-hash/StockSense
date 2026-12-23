@@ -262,6 +262,45 @@ hr{border-color:var(--line)!important;margin:2rem 0}
   [data-testid="stSidebar"] [data-testid="stRadio"] label{
     padding:.85rem .8rem!important}
 }
+
+/* skeleton loading: quiet charcoal shimmer, one mint top bar.
+   Only for large content areas (stock header/chart/cards, search
+   results, market index cards) -- never buttons/tabs/sidebar.
+   No fake delay: placeholders clear as soon as real data is ready,
+   so fast loads may not paint the skeleton at all (anti-flash). */
+.ss-topbar{position:fixed;top:0;left:0;right:0;height:2px;z-index:1000002;
+  overflow:hidden;background:transparent;pointer-events:none}
+.ss-topbar i{display:block;height:100%;width:38%;border-radius:2px;
+  background:linear-gradient(90deg,transparent,var(--mint),transparent);
+  animation:ss-topbar 1.15s ease-in-out infinite}
+@keyframes ss-topbar{0%{transform:translateX(-110%)}
+  100%{transform:translateX(285%)}}
+.ss-skel{margin:.4rem 0 1rem}
+.ss-skel .b{border-radius:10px;background:linear-gradient(100deg,
+  #14181E 40%,#1C222A 50%,#14181E 60%);background-size:220% 100%;
+  animation:ss-shimmer 1.35s ease-in-out infinite}
+@keyframes ss-shimmer{0%{background-position:110% 0}
+  100%{background-position:-110% 0}}
+.ss-skel .eyebrow{width:150px;height:11px;margin-bottom:.7rem}
+.ss-skel .name{width:min(430px,78%);height:30px;margin-bottom:.8rem}
+.ss-skel .price{width:210px;height:42px;margin-bottom:.6rem}
+.ss-skel .meta{width:min(320px,64%);height:12px;margin-bottom:1.2rem}
+.ss-skel .chart{height:330px;border-radius:14px;border:1px solid var(--line);
+  margin-bottom:1rem}
+.ss-skel .cards{display:flex;gap:.65rem;flex-wrap:wrap}
+.ss-skel .card{flex:1 1 200px;height:104px;border-radius:14px;
+  border:1px solid var(--line)}
+.ss-skel .row{height:52px;border-radius:12px;margin-bottom:.55rem}
+.ss-skel .indices{display:flex;gap:0;border-top:1px solid var(--line);
+  border-bottom:1px solid var(--line);padding:1rem 0;flex-wrap:wrap}
+.ss-skel .idx{flex:1 1 160px;padding-right:1.1rem}
+.ss-skel .idx .k{width:86px;height:10px;margin-bottom:.65rem}
+.ss-skel .idx .v{width:118px;height:26px;margin-bottom:.5rem}
+.ss-skel .idx .s{width:70px;height:11px}
+@media(max-width:760px){.ss-skel .chart{height:240px}
+  .ss-skel .card{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){
+  .ss-skel .b,.ss-topbar i{animation:none}}
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
@@ -308,6 +347,41 @@ def empty_state(title, body):
     st.markdown(f'<div class="ss-empty"><div class="t">{escape_html(title)}</div>'
                 f'<div class="b">{escape_html(body)}</div></div>',
                 unsafe_allow_html=True)
+
+
+
+# ------------------------------------------------------- skeleton loading
+# Approved early swap (Instagram idea): this is the 42-day plan Day 4
+# "loading states" work, pulled forward with Juned's approval.
+# Placeholders render before the real compute and clear immediately
+# after it -- no artificial delay, so instant loads do not flash.
+def skeleton_html(kind):
+    """Pure HTML for a loading placeholder (testable, no Streamlit)."""
+    bar = '<div class="ss-topbar" aria-hidden="true"><i></i></div>'
+    if kind == "stock":
+        body = ('<div class="b eyebrow"></div><div class="b name"></div>'
+                '<div class="b price"></div><div class="b meta"></div>'
+                '<div class="b chart"></div><div class="cards">'
+                '<div class="b card"></div><div class="b card"></div>'
+                '<div class="b card"></div></div>')
+    elif kind == "search":
+        body = "".join('<div class="b row"></div>' for _ in range(4))
+    elif kind == "indices":
+        cell = ('<div class="idx"><div class="b k"></div>'
+                '<div class="b v"></div><div class="b s"></div></div>')
+        body = f'<div class="indices">{cell * 4}</div>'
+    else:
+        raise ValueError(f"unknown skeleton kind: {kind}")
+    return (f'{bar}<div class="ss-skel" role="status" '
+            f'aria-label="Loading">{body}</div>')
+
+
+def show_skeleton(kind):
+    """Render top bar + skeleton in a placeholder; caller must clear
+    it with placeholder.empty() once real content is ready."""
+    placeholder = st.empty()
+    placeholder.markdown(skeleton_html(kind), unsafe_allow_html=True)
+    return placeholder
 
 
 def clean_table(rows, columns=None):
@@ -758,7 +832,9 @@ def stock_search(key, navigate=False):
                 use_container_width=True, on_click=_open_stock,
                 args=(sec.symbol, navigate))
         return
+    _skel = show_skeleton("search")
     results = _search_stocks(query, limit=8)
+    _skel.empty()
     if not results:
         empty_state(f"No match for “{query}”",
                     "Check spelling, or try a symbol like RELIANCE, TCS, "
@@ -797,7 +873,6 @@ def pick_stock(key="stock", label="Search any stock", default="RELIANCE"):
 
 # ------------------------------------------------------------------ pages
 if page == "Market Home":
-    home = analysis.market_home(universe, provider=provider)
     eyebrow(f"Market {'open' if is_market_open() else 'closed'} · "
             f"{ist_now():%d %b %Y, %H:%M IST}")
     st.markdown('<div class="ss-hero">Understand Indian stocks '
@@ -807,6 +882,9 @@ if page == "Market Home":
                 'Free, with no trading pressure.</div>',
                 unsafe_allow_html=True)
     stock_search("home_search", navigate=True)
+    _skel = show_skeleton("indices")
+    home = analysis.market_home(universe, provider=provider)
+    _skel.empty()
     stat_row([(idx["name"], fmt_num(idx["last"]),
                fmt_pct(idx["change_pct"]),
                "ss-pos" if (idx["change_pct"] or 0) >= 0 else "ss-neg")
@@ -862,8 +940,10 @@ elif page == "Stock Analysis":
     sec = universe.get(st.session_state.get("ss_selected_symbol", "RELIANCE")) or universe.get("RELIANCE")
     tf = st.radio("Timeframe", list(TIMEFRAMES), index=3, horizontal=True,
                   label_visibility="collapsed")
+    _skel = show_skeleton("stock")
     data = analysis.stock_page(sec.symbol, universe, timeframe=tf,
                                provider=provider)
+    _skel.empty()
     chart, tech = data["chart"], data["technical"]
     agg = data["news"]["aggregate"]
     fund = data["fundamental"]
