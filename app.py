@@ -167,10 +167,10 @@ hr{border-color:var(--line)!important;margin:2rem 0}
 .ss-brandsub{color:var(--faint);font-size:.8rem;margin:.15rem 0 1.2rem}
 .ss-eyebrow{font-size:.7rem;text-transform:uppercase;letter-spacing:.16em;
   color:var(--faint);font-weight:600}
-.ss-hero{font-size:3.1rem;line-height:1.08;letter-spacing:-.035em;
+.ss-hero{font-size:2.35rem;line-height:1.08;letter-spacing:-.035em;
   font-weight:680;color:var(--ink);max-width:720px;margin:.4rem 0 .9rem}
 .ss-herosub{color:var(--muted);font-size:1.05rem;line-height:1.55;
-  max-width:560px;margin-bottom:1.6rem}
+  max-width:560px;margin-bottom:1rem}
 .ss-page{font-size:2rem;letter-spacing:-.03em;font-weight:680;
   color:var(--ink);margin:.2rem 0 .35rem}
 .ss-pagesub{color:var(--muted);max-width:640px;line-height:1.55;
@@ -234,7 +234,10 @@ hr{border-color:var(--line)!important;margin:2rem 0}
   color:var(--ink);line-height:1.1}
 .ss-stockname{font-size:1.7rem;font-weight:670;letter-spacing:-.025em;
   color:var(--ink)}
-@media(max-width:760px){.ss-hero{font-size:2.15rem}
+.ss-searchhint{color:var(--faint);font-size:.82rem;margin:.35rem 0 .8rem}
+.ss-chiprow{color:var(--faint);font-size:.78rem;text-transform:uppercase;
+  letter-spacing:.12em;font-weight:600;margin:.9rem 0 .45rem}
+@media(max-width:760px){.ss-hero{font-size:1.9rem}
   .block-container{padding:1.6rem 1.1rem 3rem}
   .ss-stat+.ss-stat{border-left:none;padding-left:0}}
 
@@ -379,7 +382,7 @@ def heatmap_tiles(rows):
                 unsafe_allow_html=True)
 
 
-def price_chart(chart, tech, key, show_overlays=True):
+def price_chart(chart, tech, key, show_overlays=True, title="Price chart"):
     """One beautiful chart. Plotly if available, line_chart fallback."""
     candles = chart["candles"]
     if not candles:
@@ -401,7 +404,7 @@ def price_chart(chart, tech, key, show_overlays=True):
         if show_ema:
             series["EMA 20"] = tech["series"]["ema_20"]
         st.line_chart(series)
-        st.caption(f"{chart['delay_label']} · as of "
+        st.caption(f"{title} · Price (₹) by date · as of "
                    f"{str(chart.get('as_of') or '—')[:16].replace('T', ' ')}")
         return
     times = [c["time"] for c in candles]
@@ -440,23 +443,28 @@ def price_chart(chart, tech, key, show_overlays=True):
                              name="Volume", marker_color=colours,
                              marker_line_width=0), row=2, col=1)
     fig.update_layout(
-        height=430, margin=dict(l=8, r=8, t=12, b=8),
+        title=dict(text=title, x=0, font=dict(color="#F2F4F3", size=14)),
+        height=450, margin=dict(l=8, r=8, t=52, b=8),
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
         font=dict(color="#9AA3A8", size=11,
                   family="-apple-system,Segoe UI,Inter,Roboto,sans-serif"),
-        showlegend=False, hovermode="x unified",
-        xaxis=dict(gridcolor="rgba(255,255,255,.04)", zeroline=False,
+        showlegend=True, hovermode="x unified",
+        legend=dict(orientation="h", y=1.14, x=0, font=dict(size=11)),
+        xaxis=dict(title="Date" if not show_vol else None,
+                   gridcolor="rgba(255,255,255,.04)", zeroline=False,
                    rangeslider=dict(visible=False)),
-        yaxis=dict(gridcolor="rgba(255,255,255,.05)", zeroline=False,
+        yaxis=dict(title="Price (₹)",
+                   gridcolor="rgba(255,255,255,.05)", zeroline=False,
                    side="right", tickprefix="₹"))
     if show_vol:
-        fig.update_xaxes(gridcolor="rgba(255,255,255,.04)", row=2, col=1)
-        fig.update_yaxes(gridcolor="rgba(255,255,255,.04)", zeroline=False,
+        fig.update_xaxes(title_text="Date",
+                         gridcolor="rgba(255,255,255,.04)", row=2, col=1)
+        fig.update_yaxes(title_text="Volume",
+                         gridcolor="rgba(255,255,255,.04)", zeroline=False,
                          side="right", row=2, col=1)
     st.plotly_chart(fig, use_container_width=True,
                     config={"displayModeBar": False})
-    st.caption(f"{chart['delay_label']} · as of "
-               f"{str(chart.get('as_of') or '—')[:16].replace('T', ' ')} · "
+    st.caption(f"As of {str(chart.get('as_of') or '—')[:16].replace('T', ' ')} · "
                "Indicators describe the chart; they are not signals.")
 
 
@@ -595,25 +603,26 @@ with st.sidebar:
     page = st.radio("Go to", pages, key="ss_page",
                     label_visibility="collapsed")
 
-    st.markdown("### Price data")
-    provider_choice = st.radio(
-        "Chart prices",
-        PROVIDER_CHOICES,
-        key="ss_provider",
-        help="Demo = synthetic prices for testing the app. Delayed = Yahoo "
-             "Finance via yfinance, delayed and prototype-only — never "
-             "real-time. If delayed data fails, demo prices are shown and "
-             "labelled as a fallback.")
-    provider = provider_from_name(
-        "yfinance" if provider_choice.startswith("Delayed") else "demo")
-    if provider.name == "demo":
-        st.caption("Demo prices — the stock list and analysis logic are "
-                   "real, the prices are synthetic and labelled.")
-    else:
-        st.caption("Delayed Yahoo Finance prices. Prototype only, not "
-                   "licensed for public redistribution.")
+    with st.expander("Price data"):
+        provider_choice = st.radio(
+            "Chart prices",
+            PROVIDER_CHOICES,
+            key="ss_provider",
+            help="Demo = synthetic prices for testing the app. Delayed = Yahoo "
+                 "Finance via yfinance, delayed and prototype-only — never "
+                 "real-time. If delayed data fails, demo prices are shown and "
+                 "labelled as a fallback.")
+        provider = provider_from_name(
+            "yfinance" if provider_choice.startswith("Delayed") else "demo")
+        if provider.name == "demo":
+            st.caption("Demo prices — the stock list and analysis logic are "
+                       "real, the prices are synthetic and labelled.")
+        else:
+            st.caption("Delayed Yahoo Finance prices. Prototype only, not "
+                       "licensed for public redistribution.")
 
-    user_id = _render_news_account("sidebar")
+    with st.expander("News & account"):
+        user_id = _render_news_account("sidebar", nested=True)
 
 # ------------------------------------------- mobile sidebar auto-close
 # Juned wants the sidebar (not an in-page menu) on phones, and it should
@@ -672,20 +681,91 @@ if page == "Admin Status" and not ADMIN_ENABLED:
     page = "Market Home"
 
 
-def pick_stock(key="stock", label="Search any stock"):
-    query = st.text_input(label, "RELIANCE", key=key,
-                          placeholder="Symbol or company name",
-                          help=f"Search {len(universe):,} NSE securities.")
-    results = universe.search(query, limit=20)
+def _stock_label(sec):
+    sector = sec.sector or "Unclassified"
+    return f"{sec.symbol} — {sec.company_name} · {sector}"
+
+
+def _remember_stock(symbol):
+    recent = [x for x in st.session_state.get("ss_recent_stocks", [])
+              if x != symbol]
+    st.session_state["ss_recent_stocks"] = ([symbol] + recent)[:6]
+    st.session_state["ss_selected_symbol"] = symbol
+
+
+def stock_search(key, navigate=False):
+    """One advanced search for all 2,657 stocks.
+
+    Type symbol, company or common name (SBI, HDFC Bank, tata mot);
+    typo-tolerant ranked results appear as big tap-friendly rows.
+    Streamlit note: text input commits on Enter/blur, then results
+    render instantly from the in-memory universe.
+    """
+    st.session_state.setdefault("ss_selected_symbol", "RELIANCE")
+    query = st.text_input(
+        "Search any stock", key=key, placeholder="Search 2,657 stocks — try SBI, HDFC Bank, tata mot…",
+        label_visibility="collapsed",
+        help="Search by symbol, company name or common name. "
+             "Spelling mistakes are OK.")
+    query = (query or "").strip()
+    if not query:
+        recent = [universe.get(x) for x in
+                  st.session_state.get("ss_recent_stocks", [])]
+        recent = [x for x in recent if x]
+        chips = recent or universe.popular(6)
+        st.markdown(f'<div class="ss-chiprow">'
+                    f'{"Recent" if recent else "Popular"}</div>',
+                    unsafe_allow_html=True)
+        cols = st.columns(min(3, len(chips)))
+        for i, sec in enumerate(chips):
+            if cols[i % len(cols)].button(
+                    sec.symbol, key=f"{key}_chip_{sec.symbol}",
+                    use_container_width=True):
+                _remember_stock(sec.symbol)
+                if navigate:
+                    st.session_state["ss_page"] = "Stock Analysis"
+                st.rerun()
+        return
+    results = universe.search(query, limit=8)
     if not results:
-        empty_state("No matching stock",
-                    "Try a symbol like RELIANCE or TCS, or part of a company "
-                    "name. Coverage is the loaded NSE universe "
-                    f"({len(universe):,} securities).")
-        st.stop()
-    labels = {f"{s.symbol} — {s.company_name}": s for s in results}
-    return labels[st.selectbox("Stock", list(labels), key=key + "_sel",
-                               label_visibility="collapsed")]
+        empty_state(f"No match for “{query}”",
+                    "Check spelling, or try a symbol like RELIANCE, TCS, "
+                    "SBIN — or part of a company name like “tata” or “hdfc”.")
+        st.markdown('<div class="ss-chiprow">Popular instead</div>',
+                    unsafe_allow_html=True)
+        cols = st.columns(3)
+        for i, sec in enumerate(universe.popular(6)):
+            if cols[i % 3].button(sec.symbol, key=f"{key}_pop_{sec.symbol}",
+                                  use_container_width=True):
+                _remember_stock(sec.symbol)
+                if navigate:
+                    st.session_state["ss_page"] = "Stock Analysis"
+                st.rerun()
+        return
+    st.markdown(f'<div class="ss-searchhint">{len(results)} result(s) for '
+                f'“{escape_html(query)}” — tap one to open it.</div>',
+                unsafe_allow_html=True)
+    for sec in results:
+        if st.button(_stock_label(sec), key=f"{key}_res_{sec.symbol}",
+                     use_container_width=True):
+            _remember_stock(sec.symbol)
+            if navigate:
+                st.session_state["ss_page"] = "Stock Analysis"
+            st.rerun()
+
+
+def pick_stock(key="stock", label="Search any stock", default="RELIANCE"):
+    """Single searchable dropdown (type to filter) for forms like
+    Compare/Watchlists/Alerts/Portfolio. No duplicate search box."""
+    symbols = [s.symbol for s in universe.securities]
+    index = symbols.index(default) if default in symbols else 0
+    # Preserve a previously chosen value across reruns via widget key.
+    chosen = st.selectbox(
+        label, symbols, index=index, key=key,
+        format_func=lambda sym: _stock_label(universe.get(sym)),
+        placeholder=f"Search {len(universe):,} stocks…",
+        help="Type a symbol or company name to filter.")
+    return universe.get(chosen)
 
 
 # ------------------------------------------------------------------ pages
@@ -699,6 +779,7 @@ if page == "Market Home":
                 f'fundamentals for {len(universe):,} NSE stocks. '
                 'Free, with no trading pressure.</div>',
                 unsafe_allow_html=True)
+    stock_search("home_search", navigate=True)
     stat_row([(idx["name"], fmt_num(idx["last"]),
                fmt_pct(idx["change_pct"]),
                "ss-pos" if (idx["change_pct"] or 0) >= 0 else "ss-neg")
@@ -750,7 +831,8 @@ elif page == "Stock Analysis":
     page_head("Stock analysis",
               "One stock, every angle: chart, news evidence, technicals, "
               "fundamentals, peers, risk and validation.")
-    sec = pick_stock()
+    stock_search("stock_search")
+    sec = universe.get(st.session_state.get("ss_selected_symbol", "RELIANCE")) or universe.get("RELIANCE")
     tf = st.radio("Timeframe", list(TIMEFRAMES), index=3, horizontal=True,
                   label_visibility="collapsed")
     data = analysis.stock_page(sec.symbol, universe, timeframe=tf,
@@ -771,47 +853,32 @@ elif page == "Stock Analysis":
         f'<span class="{chg_cls}" style="font-size:1.05rem">'
         f'{escape_html(fmt_pct(chg))}</span> {badge_html(chart)}</div>'
         f'<div class="ss-faint">ISIN {escape_html(sec.isin or "—")} · '
-        f'Indices {escape_html(", ".join(sec.indices) or "—")} · '
-        f'{escape_html(chart["delay_label"])}</div>',
+        f'Indices {escape_html(", ".join(sec.indices) or chr(8212))}</div>',
         unsafe_allow_html=True)
     if chart.get("fallback_reason"):
         st.warning(chart["fallback_reason"])
-    if fund["available"] and not fund["is_demo"]:
-        f = fund["fields"]
-        fund_value = f"P/E {fmt_num(f.get('pe'))}"
-        fund_sub = f"ROE {fmt_num(f.get('roe_pct'))}% · as of {fund.get('as_of_date') or '—'}"
-    elif fund["available"]:
-        fund_value, fund_sub = "Demo only", "Illustrative, not real ratios"
-    else:
-        fund_value, fund_sub = "Not imported", "No lawful source yet — never invented"
-    trend = data["scorecards"].get("technical_trend", {}).get("score")
-    stat_row([
-        ("News tone",
-         f"{agg['conclusion']} {fmt_num(agg['score'], 0)}/100"
-         if agg["article_count"] else "No evidence",
-         f"Confidence {agg['confidence']:.0%} · {agg['article_count']} headline(s)",
-         ""),
-        ("Technical trend",
-         fmt_score(trend) if trend is not None else "—",
-         f"RSI {fmt_num(tech.get('rsi_14'))} · descriptive only", ""),
-        ("Fundamentals", fund_value, fund_sub, ""),
-    ])
-    price_chart(chart, tech, key="stock")
+    price_chart(chart, tech, key="stock", title=f"{sec.symbol} price chart ({tf})")
     tabs = st.tabs(["Overview", "News", "Technicals", "Fundamentals",
                     "Peers", "Risk", "Backtest"])
     with tabs[0]:
-        st.markdown("## Scorecards")
-        st.caption("Transparent formulas with inputs shown. A score "
-                   "describes the loaded data — it is not a recommendation.")
-        for name, card in data["scorecards"].items():
-            st.markdown(
-                f'<div class="ss-card"><div class="ss-eyebrow">'
-                f'{escape_html(pretty_key(name))}</div>'
-                f'<div style="font-size:1.7rem;font-weight:660;'
-                f'color:var(--ink)">{escape_html(fmt_score(card["score"]))}</div>'
-                f'<div class="ss-muted">{escape_html(card["formula"])}</div></div>',
-                unsafe_allow_html=True)
-            clean_table(labelled_rows(card["inputs"]))
+        st.markdown("## At a glance")
+        st.caption("Transparent scores describe the loaded data — "
+                   "they are not recommendations.")
+        cards = list(data["scorecards"].items())
+        cols = st.columns(max(1, min(3, len(cards))))
+        for i, (name, card) in enumerate(cards):
+            with cols[i % len(cols)]:
+                st.markdown(
+                    f'<div class="ss-card"><div class="ss-eyebrow">'
+                    f'{escape_html(pretty_key(name))}</div>'
+                    f'<div style="font-size:1.7rem;font-weight:660;'
+                    f'color:var(--ink)">{escape_html(fmt_score(card["score"]))}</div></div>',
+                    unsafe_allow_html=True)
+        st.markdown("## How each score is calculated")
+        for name, card in cards:
+            with st.expander(pretty_key(name)):
+                st.caption(card["formula"])
+                clean_table(labelled_rows(card["inputs"]))
         st.download_button("Download PDF snapshot",
                            features.pdf_stock_snapshot(sec.symbol, universe,
                                                        provider=provider),
@@ -862,8 +929,6 @@ elif page == "Stock Analysis":
     with tabs[2]:
         st.write(tech["description"])
         metric_row([
-            ("Last close", fmt_inr(tech.get("last_close")),
-             fmt_pct(tech.get("change_pct"))),
             ("SMA 20", fmt_num(tech.get("sma_20")), None),
             ("SMA 50", fmt_num(tech.get("sma_50")), None),
             ("EMA 20", fmt_num(tech.get("ema_20")), None),
@@ -1134,7 +1199,7 @@ elif page == "Compare":
     with col1:
         sec_a = pick_stock(key="cmp_a", label="First stock")
     with col2:
-        sec_b = pick_stock(key="cmp_b", label="Second stock")
+        sec_b = pick_stock(key="cmp_b", label="Second stock", default="TCS")
     tf = st.radio("Timeframe", list(TIMEFRAMES), index=4, horizontal=True,
                   key="cmp_tf", label_visibility="collapsed")
     result = analysis.compare_normalised([sec_a.symbol, sec_b.symbol], universe,

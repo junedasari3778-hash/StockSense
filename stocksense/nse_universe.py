@@ -9,6 +9,7 @@ Phase 1 goal: a credible foundation, not a substring keyword hack.
 from __future__ import annotations
 
 import csv
+import difflib
 import json
 import os
 import re
@@ -44,7 +45,21 @@ HAND_ALIASES = {
     "SAIL": ("steel authority of india", "sail"),
     "UPL": ("upl limited", "upl"),
     "NYKAA": ("nykaa", "f s n e commerce ventures"),
+    "HDFCBANK": ("hdfc bank",),
+    "INFY": ("infosys",),
+    "TCS": ("tata consultancy services", "tata consultancy"),
+    "TMPV": ("tata motors", "tata motors passenger vehicles"),
+    "TMCV": ("tata motors commercial vehicles",),
+    "LT": ("larsen and toubro", "l and t"),
+    "BHARTIARTL": ("bharti airtel", "airtel"),
+    "HCLTECH": ("hcl technologies", "hcltech"),
+    "KOTAKBANK": ("kotak mahindra bank", "kotak bank"),
+    "AXISBANK": ("axis bank",),
+    "ICICIBANK": ("icici bank",),
 }
+POPULAR_SYMBOLS = ("RELIANCE", "TCS", "HDFCBANK", "INFY", "SBIN",
+                   "ICICIBANK", "BHARTIARTL", "ITC", "LT", "AXISBANK")
+_POPULAR_RANK = {sym: i for i, sym in enumerate(POPULAR_SYMBOLS)}
 HAND_NAMES = {
     "ITC": "ITC Limited", "SBIN": "State Bank of India",
     "SBICARD": "SBI Cards and Payment Services Limited",
@@ -138,24 +153,68 @@ class Universe:
     def get(self, symbol: str) -> Optional[Security]:
         return self.by_symbol.get((symbol or "").upper())
 
+    def popular(self, limit: int = 10) -> list[Security]:
+        return [self.by_symbol[s] for s in POPULAR_SYMBOLS
+                if s in self.by_symbol][:limit]
+
     def search(self, query: str, limit: int = 20) -> list[Security]:
+        """Advanced search over the whole universe.
+
+        Ranking: exact symbol/alias > popular & NIFTY names > symbol/name
+        prefix > partial words > typo-tolerant fuzzy match. Handles
+        "sbi", "hdfc bank", "tata mot" and "relince".
+        """
         q = normalize_text(query)
         if not q:
-            return self.securities[:limit]
-        scored: list[tuple[int, str, Security]] = []
+            return self.popular(limit)
+        qtokens = q.split()
+        scored: list[tuple[tuple, Security]] = []
         for sec in self.securities:
+            sym = sec.symbol.lower()
             name = normalize_text(sec.company_name)
-            score = None
-            if sec.symbol.lower() == q: score = 0
-            elif sec.symbol.lower().startswith(q): score = 1
-            elif name.startswith(q): score = 2
-            elif q in name: score = 3
-            elif any(q in a for a in sec.aliases): score = 4
-            elif all(tok in name for tok in q.split()): score = 5
-            if score is not None:
-                scored.append((score, sec.symbol, sec))
-        scored.sort(key=lambda x: (x[0], x[1]))
-        return [s for _, _, s in scored[:limit]]
+            clean = clean_company_name(sec.company_name)
+            aliases = sec.aliases
+            if sym == q or q in aliases:
+                tier = 0
+            elif sym.startswith(q) or name.startswith(q) or clean.startswith(q):
+                tier = 1
+            elif any(a.startswith(q) for a in aliases):
+                tier = 2
+            elif q in sym or q in name:
+                tier = 3
+            elif all(any(tok in word for word in (sym + " " + name).split())
+                     or tok in name or tok in sym for tok in qtokens):
+                tier = 4
+            elif any(q in a for a in aliases):
+                tier = 5
+            else:
+                continue
+            popular = _POPULAR_RANK.get(sec.symbol, 999)
+            nifty = 0 if "NIFTY 50" in sec.indices else 1 if "NIFTY 500" in sec.indices else 2
+            # Exact tier first; inside a tier popular/NIFTY first, then
+            # shorter symbols (SBIN before SBICARD for "sbi" is handled by
+            # exact alias; HDFCBANK before HDFCLIFE by popular rank).
+            scored.append(((tier, popular, nifty, len(sec.symbol), sec.symbol), sec))
+        if scored:
+            scored.sort(key=lambda x: x[0])
+            return [s for _, s in scored[:limit]]
+        # Typo tolerance: fuzzy against symbol, clean name and aliases.
+        fuzzy: list[tuple[float, Security]] = []
+        for sec in self.securities:
+            candidates = [sec.symbol.lower(), clean_company_name(sec.company_name)]
+            candidates += [a for a in sec.aliases if len(a) >= 3]
+            best = 0.0
+            for cand in candidates:
+                ratio = difflib.SequenceMatcher(None, q, cand).ratio()
+                # Also compare against each word for multi-word names.
+                for word in cand.split():
+                    ratio = max(ratio, difflib.SequenceMatcher(None, q, word).ratio())
+                best = max(best, ratio)
+            if best >= 0.72:
+                fuzzy.append((best, sec))
+        fuzzy.sort(key=lambda x: (-x[0], _POPULAR_RANK.get(x[1].symbol, 999),
+                                  x[1].symbol))
+        return [s for _, s in fuzzy[:limit]]
 
     def match_stocks(self, headline: str, min_confidence: float = 0.55) -> list[StockMatch]:
         if not headline:
