@@ -46,16 +46,83 @@ def _bootstrap(_version=2):  # bump when Universe API changes
 universe = _bootstrap(2)
 
 # ------------------------------------------------------------------ design
-# Quiet expensive: charcoal, off-white, one mint accent, hairline borders.
-CSS = """
-<style>
-:root{
-  --bg:#0B0D10; --panel:#101318; --panel2:#0E1116;
-  --ink:#F2F4F3; --muted:#9AA3A8; --faint:#6B747A;
-  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.13);
-  --mint:#7FD8BE; --mint-dim:rgba(127,216,190,.12);
-  --red:#E08A8A; --amber:#D9B36A; --blue:#93B8D8;
+# Quiet expensive: one mint accent, hairline borders, generous space.
+# Dark is the default premium theme; Light is a first-class equal --
+# warm paper white, deep ink, darker mint for readable contrast.
+# Every surface reads CSS variables, so no white-on-white or
+# black-on-black can sneak in when the theme flips.
+THEMES = {
+    "Dark": {
+        "--bg": "#0B0D10", "--panel": "#101318", "--panel2": "#0E1116",
+        "--sidebar": "#0D1014", "--ink": "#F2F4F3", "--muted": "#A7B0B5",
+        "--faint": "#7E888E", "--line": "rgba(255,255,255,.08)",
+        "--line2": "rgba(255,255,255,.14)", "--mint": "#7FD8BE",
+        "--mint-dim": "rgba(127,216,190,.12)", "--red": "#E79A9A",
+        "--amber": "#D9B36A", "--blue": "#93B8D8",
+        "--hover": "rgba(255,255,255,.04)",
+        "--selected": "rgba(255,255,255,.07)",
+        "--skel1": "#14181E", "--skel2": "#1E252E",
+        "--up-bg": "rgba(127,216,190,.07)",
+        "--up-line": "rgba(127,216,190,.22)",
+        "--down-bg": "rgba(224,138,138,.06)",
+        "--down-line": "rgba(224,138,138,.20)",
+        "--shadow": "rgba(0,0,0,.60)", "--scheme": "dark",
+    },
+    "Light": {
+        "--bg": "#F6F7F5", "--panel": "#FFFFFF", "--panel2": "#FFFFFF",
+        "--sidebar": "#EDF1EE", "--ink": "#14201B", "--muted": "#43534B",
+        "--faint": "#5E6E65", "--line": "rgba(20,32,27,.10)",
+        "--line2": "rgba(20,32,27,.20)", "--mint": "#0B6E54",
+        "--mint-dim": "rgba(11,110,84,.10)", "--red": "#B4233A",
+        "--amber": "#7A5200", "--blue": "#1D5FA8",
+        "--hover": "rgba(20,32,27,.05)",
+        "--selected": "rgba(11,110,84,.10)",
+        "--skel1": "#E3E9E5", "--skel2": "#F2F5F2",
+        "--up-bg": "rgba(11,110,84,.07)",
+        "--up-line": "rgba(11,110,84,.28)",
+        "--down-bg": "rgba(180,35,58,.05)",
+        "--down-line": "rgba(180,35,58,.24)",
+        "--shadow": "rgba(20,32,27,.18)", "--scheme": "light",
+    },
 }
+
+# Plotly cannot read CSS variables, so charts get the same palette.
+CHART_THEMES = {
+    "Dark": {"ink": "#F2F4F3", "muted": "#A7B0B5", "mint": "#7FD8BE",
+             "mint_fill": "rgba(127,216,190,.55)",
+             "mint_area": "rgba(127,216,190,.08)",
+             "mint_vol": "rgba(127,216,190,.45)", "red": "#E79A9A",
+             "red_fill": "rgba(231,154,154,.55)",
+             "red_vol": "rgba(231,154,154,.45)", "amber": "#D9B36A",
+             "blue": "#93B8D8", "grid": "rgba(255,255,255,.05)"},
+    "Light": {"ink": "#14201B", "muted": "#43534B", "mint": "#0B6E54",
+              "mint_fill": "rgba(11,110,84,.45)",
+              "mint_area": "rgba(11,110,84,.08)",
+              "mint_vol": "rgba(11,110,84,.40)", "red": "#B4233A",
+              "red_fill": "rgba(180,35,58,.42)",
+              "red_vol": "rgba(180,35,58,.38)", "amber": "#7A5200",
+              "blue": "#1D5FA8", "grid": "rgba(20,32,27,.08)"},
+}
+
+
+def theme_name(value=None):
+    """Normalise any stored value to a real theme; Dark is default."""
+    return value if value in THEMES else "Dark"
+
+
+def theme_css(name, template):
+    """Inject one theme's variables into the shared CSS template."""
+    variables = ";".join(f"{k}:{v}" for k, v in THEMES[theme_name(name)].items())
+    return template.replace("__THEME_VARS__", variables)
+
+
+st.session_state.setdefault("ss_theme", "Dark")
+CURRENT_THEME = theme_name(st.session_state.get("ss_theme"))
+CHART = CHART_THEMES[CURRENT_THEME]
+
+CSS_TEMPLATE = """
+<style>
+:root{__THEME_VARS__;color-scheme:var(--scheme)}
 html,body,[data-testid="stAppViewContainer"],.stApp{
   background:var(--bg)!important; color:var(--ink);
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,
@@ -75,7 +142,7 @@ a:hover{text-decoration:underline}
 hr{border-color:var(--line)!important;margin:2rem 0}
 
 /* sidebar: quiet, branded, no radio-button look */
-[data-testid="stSidebar"]{background:#0D1014!important;
+[data-testid="stSidebar"]{background:var(--sidebar)!important;
   border-right:1px solid var(--line);min-width:264px;max-width:264px}
 [data-testid="stSidebar"] .block-container{padding:1.6rem 1.15rem 2rem}
 [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"]{
@@ -85,9 +152,9 @@ hr{border-color:var(--line)!important;margin:2rem 0}
   border-radius:9px;cursor:pointer;border:1px solid transparent;
   transition:background .15s ease}
 [data-testid="stSidebar"] [data-testid="stRadio"] label:hover{
-  background:rgba(255,255,255,.04)}
+  background:var(--hover)}
 [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked){
-  background:rgba(255,255,255,.06);border-color:var(--line)}
+  background:var(--selected);border-color:var(--line)}
 [data-testid="stSidebar"] [data-testid="stRadio"] label>div:first-child{
   display:none!important}
 [data-testid="stSidebar"] [data-testid="stRadio"] label p{
@@ -144,7 +211,7 @@ hr{border-color:var(--line)!important;margin:2rem 0}
 [data-testid="stMain"] [data-testid="stRadio"] label p{
   color:var(--muted);font-size:.88rem;margin:0}
 [data-testid="stMain"] [data-testid="stRadio"] label:has(input:checked){
-  background:rgba(255,255,255,.07);border-color:var(--line2)}
+  background:var(--selected);border-color:var(--line2)}
 [data-testid="stMain"] [data-testid="stRadio"] label:has(input:checked) p{
   color:var(--ink);font-weight:600}
 
@@ -178,10 +245,10 @@ hr{border-color:var(--line)!important;margin:2rem 0}
 .ss-badge{display:inline-block;padding:.14rem .62rem;border-radius:999px;
   font-size:.74rem;font-weight:600;border:1px solid var(--line2);
   color:var(--muted);vertical-align:middle}
-.ss-orange{color:var(--amber);border-color:rgba(217,179,106,.4)}
-.ss-blue{color:var(--blue);border-color:rgba(147,184,216,.4)}
-.ss-green{color:var(--mint);border-color:rgba(127,216,190,.45)}
-.ss-red{color:var(--red);border-color:rgba(224,138,138,.4)}
+.ss-orange{color:var(--amber);border-color:var(--amber)}
+.ss-blue{color:var(--blue);border-color:var(--blue)}
+.ss-green{color:var(--mint);border-color:var(--mint)}
+.ss-red{color:var(--red);border-color:var(--red)}
 .ss-gray{color:var(--muted)}
 .ss-card{border:1px solid var(--line);border-radius:14px;
   background:var(--panel2);padding:1.05rem 1.15rem;margin-bottom:.65rem}
@@ -215,8 +282,8 @@ hr{border-color:var(--line)!important;margin:2rem 0}
 .ss-tile .avg{font-size:1.25rem;font-weight:660;letter-spacing:-.02em;
   margin:.3rem 0 .15rem;font-variant-numeric:tabular-nums}
 .ss-tile .meta{color:var(--faint);font-size:.78rem}
-.ss-up{background:rgba(127,216,190,.07);border-color:rgba(127,216,190,.22)}
-.ss-down{background:rgba(224,138,138,.06);border-color:rgba(224,138,138,.2)}
+.ss-up{background:var(--up-bg);border-color:var(--up-line)}
+.ss-down{background:var(--down-bg);border-color:var(--down-line)}
 .ss-flat{background:var(--panel2)}
 .ss-empty{border:1px dashed var(--line2);border-radius:14px;
   padding:1.4rem 1.5rem;margin:.8rem 0}
@@ -247,7 +314,7 @@ hr{border-color:var(--line)!important;margin:2rem 0}
   .block-container{padding:1.2rem 1rem 3rem!important;max-width:100%!important;
     box-sizing:border-box;overflow-x:hidden}
   [data-testid="stSidebar"]{min-width:78vw!important;max-width:320px!important;
-    width:78vw!important;box-shadow:0 0 60px rgba(0,0,0,.6)}
+    width:78vw!important;box-shadow:0 0 60px var(--shadow)}
   [data-testid="stSidebarCollapsedControl"],
   [data-testid="stExpandSidebarButton"]{
     display:flex!important;visibility:visible!important;opacity:1!important;
@@ -263,6 +330,46 @@ hr{border-color:var(--line)!important;margin:2rem 0}
     padding:.85rem .8rem!important}
 }
 
+
+/* native widgets must follow the theme too: dropdown popovers,
+   menus, calendar, uploader, progress, toggles, dataframe shell */
+[data-baseweb="popover"],[data-baseweb="menu"],[role="listbox"],
+[data-testid="stSelectbox"] [data-baseweb="popover"]{
+  background:var(--panel)!important;color:var(--ink)!important;
+  border:1px solid var(--line2)!important;border-radius:12px!important;
+  box-shadow:0 18px 44px var(--shadow)!important}
+[role="option"],[data-baseweb="menu"] li{
+  background:transparent!important;color:var(--ink)!important}
+[role="option"]:hover,[role="option"][aria-selected="true"],
+[data-baseweb="menu"] li:hover{background:var(--selected)!important}
+[data-testid="stDateInput"] input,[data-testid="stTimeInput"] input{
+  background:var(--panel)!important;color:var(--ink)!important;
+  border:1px solid var(--line2)!important;border-radius:10px!important}
+[data-testid="stFileUploader"] section{
+  background:var(--panel2)!important;border:1px dashed var(--line2)!important;
+  border-radius:12px;color:var(--muted)!important}
+[data-testid="stProgress"] div[role="progressbar"]{
+  background:var(--selected)!important}
+[data-testid="stProgress"] div[role="progressbar"]>div{
+  background:var(--mint)!important}
+[data-testid="stToggle"] label p{color:var(--muted);font-size:.9rem}
+[data-testid="stDataFrame"]{background:var(--panel2)}
+[data-testid="stTable"]{color:var(--ink)}
+[data-testid="stTable"] th{background:var(--panel);color:var(--ink);
+  border-color:var(--line)!important}
+[data-testid="stTable"] td{background:var(--panel2);color:var(--ink);
+  border-color:var(--line)!important}
+input::placeholder,textarea::placeholder{color:var(--faint)!important;opacity:1}
+::selection{background:var(--mint-dim);color:var(--ink)}
+/* theme switch: two quiet pills in the sidebar, not nav rows */
+.st-key-ss_theme div[role="radiogroup"]{display:flex;gap:4px}
+.st-key-ss_theme label{width:auto!important;flex:1;justify-content:center;
+  border:1px solid var(--line2)!important;border-radius:999px!important;
+  padding:.38rem .6rem!important;background:var(--panel)}
+.st-key-ss_theme label:has(input:checked){
+  background:var(--mint-dim)!important;border-color:var(--mint)!important}
+.st-key-ss_theme label p{font-size:.86rem!important}
+
 /* skeleton loading: quiet charcoal shimmer, one mint top bar.
    Only for large content areas (stock header/chart/cards, search
    results, market index cards) -- never buttons/tabs/sidebar.
@@ -277,7 +384,8 @@ hr{border-color:var(--line)!important;margin:2rem 0}
   100%{transform:translateX(285%)}}
 .ss-skel{margin:.4rem 0 1rem}
 .ss-skel .b{border-radius:10px;background:linear-gradient(100deg,
-  #14181E 40%,#1C222A 50%,#14181E 60%);background-size:220% 100%;
+  var(--skel1) 40%,var(--skel2) 50%,var(--skel1) 60%);
+  background-size:220% 100%;
   animation:ss-shimmer 1.35s ease-in-out infinite}
 @keyframes ss-shimmer{0%{background-position:110% 0}
   100%{background-position:-110% 0}}
@@ -303,6 +411,7 @@ hr{border-color:var(--line)!important;margin:2rem 0}
   .ss-skel .b,.ss-topbar i{animation:none}}
 </style>
 """
+CSS = theme_css(CURRENT_THEME, CSS_TEMPLATE)
 st.markdown(CSS, unsafe_allow_html=True)
 
 
@@ -392,7 +501,20 @@ def clean_table(rows, columns=None):
         rows = [{pretty_key(c): r.get(c) for c in columns} for r in rows]
     else:
         rows = [{pretty_key(k): v for k, v in r.items()} for r in rows]
-    st.dataframe(rows, use_container_width=True, hide_index=True)
+    try:
+        import pandas as pd
+        frame = pd.DataFrame(rows)
+        styled = (frame.style
+                  .set_properties(**{"background-color": THEMES[CURRENT_THEME]["--panel2"],
+                                     "color": THEMES[CURRENT_THEME]["--ink"]})
+                  .set_table_styles([{
+                      "selector": "th",
+                      "props": [("background-color",
+                                 THEMES[CURRENT_THEME]["--panel"]),
+                                ("color", THEMES[CURRENT_THEME]["--ink"])]}]))
+        st.dataframe(styled, use_container_width=True, hide_index=True)
+    except Exception:
+        st.dataframe(rows, use_container_width=True, hide_index=True)
 
 
 def mover_list(rows, empty_title, empty_body):
@@ -491,50 +613,52 @@ def price_chart(chart, tech, key, show_overlays=True, title="Price chart"):
             x=times, open=[c["open"] for c in candles],
             high=[c["high"] for c in candles], low=[c["low"] for c in candles],
             close=closes, name="Price",
-            increasing=dict(line=dict(color="#7FD8BE", width=1),
-                            fillcolor="rgba(127,216,190,.55)"),
-            decreasing=dict(line=dict(color="#E08A8A", width=1),
-                            fillcolor="rgba(224,138,138,.55)")), row=1, col=1)
+            increasing=dict(line=dict(color=CHART["mint"], width=1),
+                            fillcolor=CHART["mint_fill"]),
+            decreasing=dict(line=dict(color=CHART["red"], width=1),
+                            fillcolor=CHART["red_fill"])), row=1, col=1)
     else:
         fig.add_trace(go.Scatter(
             x=times, y=closes, name="Close", mode="lines",
-            line=dict(color="#7FD8BE", width=2),
-            fill="tozeroy", fillcolor="rgba(127,216,190,.08)"), row=1, col=1)
+            line=dict(color=CHART["mint"], width=2),
+            fill="tozeroy", fillcolor=CHART["mint_area"]), row=1, col=1)
     if show_sma:
         fig.add_trace(go.Scatter(x=times, y=tech["series"]["sma_20"],
                                  name="SMA 20", mode="lines",
-                                 line=dict(color="#9AA3A8", width=1.2)),
+                                 line=dict(color=CHART["muted"], width=1.2)),
                       row=1, col=1)
     if show_ema:
         fig.add_trace(go.Scatter(x=times, y=tech["series"]["ema_20"],
                                  name="EMA 20", mode="lines",
-                                 line=dict(color="#D9B36A", width=1.2,
+                                 line=dict(color=CHART["amber"], width=1.2,
                                            dash="dot")), row=1, col=1)
     if show_vol:
-        colours = ["rgba(127,216,190,.45)" if c["close"] >= c["open"]
-                   else "rgba(224,138,138,.45)" for c in candles]
+        colours = [CHART["mint_vol"] if c["close"] >= c["open"]
+                   else CHART["red_vol"] for c in candles]
         fig.add_trace(go.Bar(x=times, y=[c.get("volume") or 0 for c in candles],
                              name="Volume", marker_color=colours,
                              marker_line_width=0), row=2, col=1)
     fig.update_layout(
-        title=dict(text=title, x=0, font=dict(color="#F2F4F3", size=14)),
+        title=dict(text=title, x=0, font=dict(color=CHART["ink"], size=14)),
         height=450, margin=dict(l=8, r=8, t=52, b=8),
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(color="#9AA3A8", size=11,
+        font=dict(color=CHART["muted"], size=11,
                   family="-apple-system,Segoe UI,Inter,Roboto,sans-serif"),
         showlegend=True, hovermode="x unified",
+        hoverlabel=dict(bgcolor=THEMES[CURRENT_THEME]["--panel"],
+                        font=dict(color=CHART["ink"])),
         legend=dict(orientation="h", y=1.14, x=0, font=dict(size=11)),
         xaxis=dict(title="Date" if not show_vol else None,
-                   gridcolor="rgba(255,255,255,.04)", zeroline=False,
+                   gridcolor=CHART["grid"], zeroline=False,
                    rangeslider=dict(visible=False)),
         yaxis=dict(title="Price (₹)",
-                   gridcolor="rgba(255,255,255,.05)", zeroline=False,
+                   gridcolor=CHART["grid"], zeroline=False,
                    side="right", tickprefix="₹"))
     if show_vol:
         fig.update_xaxes(title_text="Date",
-                         gridcolor="rgba(255,255,255,.04)", row=2, col=1)
+                         gridcolor=CHART["grid"], row=2, col=1)
         fig.update_yaxes(title_text="Volume",
-                         gridcolor="rgba(255,255,255,.04)", zeroline=False,
+                         gridcolor=CHART["grid"], zeroline=False,
                          side="right", row=2, col=1)
     st.plotly_chart(fig, use_container_width=True,
                     config={"displayModeBar": False})
@@ -664,6 +788,10 @@ with st.sidebar:
     st.markdown('<div class="ss-brand">Stock<span>Sense</span></div>'
                 '<div class="ss-brandsub">Indian stock analysis · Free</div>',
                 unsafe_allow_html=True)
+    st.radio("Theme", ["Dark", "Light"], key="ss_theme", horizontal=True,
+             label_visibility="collapsed",
+             help="Dark is the default. Light is equally supported -- "
+                  "cards, charts, search and tables all follow it.")
     show_admin = False
     if ADMIN_ENABLED:
         show_admin = st.checkbox(
@@ -1315,7 +1443,7 @@ elif page == "Compare":
         try:
             import plotly.graph_objects as go
             fig = go.Figure()
-            colours = ["#7FD8BE", "#F2F4F3", "#D9B36A", "#93B8D8"]
+            colours = [CHART["mint"], CHART["ink"], CHART["amber"], CHART["blue"]]
             for i, (sym, series) in enumerate(result["rebased_series"].items()):
                 fig.add_trace(go.Scatter(
                     y=series, name=sym, mode="lines",
@@ -1323,10 +1451,12 @@ elif page == "Compare":
             fig.update_layout(
                 height=380, margin=dict(l=8, r=8, t=12, b=8),
                 paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                font=dict(color="#9AA3A8", size=11),
+                font=dict(color=CHART["muted"], size=11),
                 legend=dict(orientation="h", y=1.12),
-                xaxis=dict(gridcolor="rgba(255,255,255,.04)", zeroline=False),
-                yaxis=dict(gridcolor="rgba(255,255,255,.05)", zeroline=False,
+                hoverlabel=dict(bgcolor=THEMES[CURRENT_THEME]["--panel"],
+                                font=dict(color=CHART["ink"])),
+                xaxis=dict(gridcolor=CHART["grid"], zeroline=False),
+                yaxis=dict(gridcolor=CHART["grid"], zeroline=False,
                            side="right"))
             st.plotly_chart(fig, use_container_width=True,
                             config={"displayModeBar": False})
