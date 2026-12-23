@@ -1,0 +1,1261 @@
+{
+  "source": "Fallback aliases adapted from original config.py STOCK_KEYWORDS; replace with official NSE equity CSV for full universe",
+  "stocks": [
+    {
+      "symbol": "AARTIIND",
+      "aliases": [
+        "aarti industries"
+      ]
+    },
+    {
+      "symbol": "ABCAPITAL",
+      "aliases": [
+        "aditya birla capital",
+        "ab capital"
+      ]
+    },
+    {
+      "symbol": "ABFRL",
+      "aliases": [
+        "aditya birla fashion",
+        "pantaloons"
+      ]
+    },
+    {
+      "symbol": "ACC",
+      "aliases": [
+        "acc cement",
+        "acc ltd"
+      ]
+    },
+    {
+      "symbol": "ADANIENT",
+      "aliases": [
+        "adani enterprises",
+        "adani ent"
+      ]
+    },
+    {
+      "symbol": "ADANIGREEN",
+      "aliases": [
+        "adani green",
+        "adani renewable"
+      ]
+    },
+    {
+      "symbol": "ADANIPORTS",
+      "aliases": [
+        "adani ports",
+        "mundra port"
+      ]
+    },
+    {
+      "symbol": "ADANIPOWER",
+      "aliases": [
+        "adani power"
+      ]
+    },
+    {
+      "symbol": "AMBUJACEM",
+      "aliases": [
+        "ambuja cement"
+      ]
+    },
+    {
+      "symbol": "ANGELONE",
+      "aliases": [
+        "angel one",
+        "angel broking"
+      ]
+    },
+    {
+      "symbol": "APLAPOLLO",
+      "aliases": [
+        "apl apollo",
+        "apollo tubes"
+      ]
+    },
+    {
+      "symbol": "APOLLOHOSP",
+      "aliases": [
+        "apollo hospital",
+        "apollo health"
+      ]
+    },
+    {
+      "symbol": "ASHOKLEY",
+      "aliases": [
+        "ashok leyland"
+      ]
+    },
+    {
+      "symbol": "ASIANPAINT",
+      "aliases": [
+        "asian paint"
+      ]
+    },
+    {
+      "symbol": "ASTRAL",
+      "aliases": [
+        "astral",
+        "astral pipe"
+      ]
+    },
+    {
+      "symbol": "ATGL",
+      "aliases": [
+        "adani total gas",
+        "adani gas"
+      ]
+    },
+    {
+      "symbol": "AUROPHARMA",
+      "aliases": [
+        "aurobindo pharma",
+        "aurobindo"
+      ]
+    },
+    {
+      "symbol": "AXISBANK",
+      "aliases": [
+        "axis bank"
+      ]
+    },
+    {
+      "symbol": "BAJAJ-AUTO",
+      "aliases": [
+        "bajaj auto"
+      ]
+    },
+    {
+      "symbol": "BAJAJFINSV",
+      "aliases": [
+        "bajaj finserv"
+      ]
+    },
+    {
+      "symbol": "BAJFINANCE",
+      "aliases": [
+        "bajaj finance"
+      ]
+    },
+    {
+      "symbol": "BALKRISIND",
+      "aliases": [
+        "balkrishna industries",
+        "bkt tyre"
+      ]
+    },
+    {
+      "symbol": "BANDHANBNK",
+      "aliases": [
+        "bandhan bank"
+      ]
+    },
+    {
+      "symbol": "BATAINDIA",
+      "aliases": [
+        "bata india",
+        "bata"
+      ]
+    },
+    {
+      "symbol": "BERGEPAINT",
+      "aliases": [
+        "berger paint"
+      ]
+    },
+    {
+      "symbol": "BHARTIARTL",
+      "aliases": [
+        "bharti airtel",
+        "airtel"
+      ]
+    },
+    {
+      "symbol": "BHEL",
+      "aliases": [
+        "bhel",
+        "bharat heavy electrical"
+      ]
+    },
+    {
+      "symbol": "BIKAJI",
+      "aliases": [
+        "bikaji foods",
+        "bikaji"
+      ]
+    },
+    {
+      "symbol": "BIOCON",
+      "aliases": [
+        "biocon"
+      ]
+    },
+    {
+      "symbol": "BPCL",
+      "aliases": [
+        "bpcl",
+        "bharat petroleum"
+      ]
+    },
+    {
+      "symbol": "BRITANNIA",
+      "aliases": [
+        "britannia"
+      ]
+    },
+    {
+      "symbol": "CANBK",
+      "aliases": [
+        "canara bank"
+      ]
+    },
+    {
+      "symbol": "CGPOWER",
+      "aliases": [
+        "cg power",
+        "crompton greaves power"
+      ]
+    },
+    {
+      "symbol": "CHOLAFIN",
+      "aliases": [
+        "cholamandalam",
+        "chola finance"
+      ]
+    },
+    {
+      "symbol": "CIPLA",
+      "aliases": [
+        "cipla"
+      ]
+    },
+    {
+      "symbol": "COALINDIA",
+      "aliases": [
+        "coal india"
+      ]
+    },
+    {
+      "symbol": "COFORGE",
+      "aliases": [
+        "coforge",
+        "niit technologies"
+      ]
+    },
+    {
+      "symbol": "COLPAL",
+      "aliases": [
+        "colgate",
+        "colgate palmolive"
+      ]
+    },
+    {
+      "symbol": "CONCOR",
+      "aliases": [
+        "container corporation",
+        "concor"
+      ]
+    },
+    {
+      "symbol": "CROMPTON",
+      "aliases": [
+        "crompton consumer",
+        "crompton"
+      ]
+    },
+    {
+      "symbol": "CUMMINSIND",
+      "aliases": [
+        "cummins india"
+      ]
+    },
+    {
+      "symbol": "DABUR",
+      "aliases": [
+        "dabur india",
+        "dabur"
+      ]
+    },
+    {
+      "symbol": "DALBHARAT",
+      "aliases": [
+        "dalmia bharat",
+        "dalmia cement"
+      ]
+    },
+    {
+      "symbol": "DEEPAKNTR",
+      "aliases": [
+        "deepak nitrite"
+      ]
+    },
+    {
+      "symbol": "DEVYANI",
+      "aliases": [
+        "devyani international",
+        "kfc india"
+      ]
+    },
+    {
+      "symbol": "DIVISLAB",
+      "aliases": [
+        "divi's lab",
+        "divis lab"
+      ]
+    },
+    {
+      "symbol": "DLF",
+      "aliases": [
+        "dlf",
+        "dlf real"
+      ]
+    },
+    {
+      "symbol": "DMART",
+      "aliases": [
+        "dmart",
+        "avenue supermarts",
+        "d-mart"
+      ]
+    },
+    {
+      "symbol": "DRREDDY",
+      "aliases": [
+        "dr reddy",
+        "dr. reddy"
+      ]
+    },
+    {
+      "symbol": "EASEMYTRIP",
+      "aliases": [
+        "ease my trip",
+        "easemytrip"
+      ]
+    },
+    {
+      "symbol": "EICHERMOT",
+      "aliases": [
+        "eicher motor",
+        "royal enfield"
+      ]
+    },
+    {
+      "symbol": "ESCORTS",
+      "aliases": [
+        "escorts kubota",
+        "escorts"
+      ]
+    },
+    {
+      "symbol": "EXIDEIND",
+      "aliases": [
+        "exide industries",
+        "exide battery"
+      ]
+    },
+    {
+      "symbol": "FEDERALBNK",
+      "aliases": [
+        "federal bank"
+      ]
+    },
+    {
+      "symbol": "GAIL",
+      "aliases": [
+        "gail india",
+        "gail gas"
+      ]
+    },
+    {
+      "symbol": "GLENMARK",
+      "aliases": [
+        "glenmark pharma",
+        "glenmark"
+      ]
+    },
+    {
+      "symbol": "GMRINFRA",
+      "aliases": [
+        "gmr airports",
+        "gmr infra"
+      ]
+    },
+    {
+      "symbol": "GNFC",
+      "aliases": [
+        "gujarat narmada",
+        "gnfc"
+      ]
+    },
+    {
+      "symbol": "GODREJCP",
+      "aliases": [
+        "godrej consumer",
+        "godrej cp"
+      ]
+    },
+    {
+      "symbol": "GODREJPROP",
+      "aliases": [
+        "godrej properties",
+        "godrej prop"
+      ]
+    },
+    {
+      "symbol": "GRASIM",
+      "aliases": [
+        "grasim"
+      ]
+    },
+    {
+      "symbol": "HAPPSTMNDS",
+      "aliases": [
+        "happiest minds"
+      ]
+    },
+    {
+      "symbol": "HAVELLS",
+      "aliases": [
+        "havells india",
+        "havells"
+      ]
+    },
+    {
+      "symbol": "HCLTECH",
+      "aliases": [
+        "hcl tech",
+        "hcl technologies"
+      ]
+    },
+    {
+      "symbol": "HDFCAMC",
+      "aliases": [
+        "hdfc amc",
+        "hdfc mutual fund"
+      ]
+    },
+    {
+      "symbol": "HDFCBANK",
+      "aliases": [
+        "hdfc bank"
+      ]
+    },
+    {
+      "symbol": "HDFCLIFE",
+      "aliases": [
+        "hdfc life"
+      ]
+    },
+    {
+      "symbol": "HEROMOTOCO",
+      "aliases": [
+        "hero motocorp",
+        "hero moto"
+      ]
+    },
+    {
+      "symbol": "HFCL",
+      "aliases": [
+        "hfcl",
+        "himachal futuristic"
+      ]
+    },
+    {
+      "symbol": "HINDALCO",
+      "aliases": [
+        "hindalco"
+      ]
+    },
+    {
+      "symbol": "HINDPETRO",
+      "aliases": [
+        "hindustan petroleum",
+        "hpcl"
+      ]
+    },
+    {
+      "symbol": "HINDUNILVR",
+      "aliases": [
+        "hindustan unilever",
+        "hul"
+      ]
+    },
+    {
+      "symbol": "ICICIBANK",
+      "aliases": [
+        "icici bank"
+      ]
+    },
+    {
+      "symbol": "IDEA",
+      "aliases": [
+        "vodafone idea",
+        "vi telecom"
+      ]
+    },
+    {
+      "symbol": "IDFCFIRSTB",
+      "aliases": [
+        "idfc first bank",
+        "idfc first"
+      ]
+    },
+    {
+      "symbol": "IGL",
+      "aliases": [
+        "indraprastha gas",
+        "igl gas"
+      ]
+    },
+    {
+      "symbol": "IIFL",
+      "aliases": [
+        "iifl finance",
+        "iifl wealth"
+      ]
+    },
+    {
+      "symbol": "INDUSINDBK",
+      "aliases": [
+        "indusind bank"
+      ]
+    },
+    {
+      "symbol": "INDUSTOWER",
+      "aliases": [
+        "indus towers",
+        "industower"
+      ]
+    },
+    {
+      "symbol": "INFY",
+      "aliases": [
+        "infosys",
+        "infy"
+      ]
+    },
+    {
+      "symbol": "INOXWIND",
+      "aliases": [
+        "inox wind",
+        "inox green"
+      ]
+    },
+    {
+      "symbol": "IPCALAB",
+      "aliases": [
+        "ipca laboratory",
+        "ipca lab"
+      ]
+    },
+    {
+      "symbol": "IRCTC",
+      "aliases": [
+        "irctc",
+        "indian railway catering"
+      ]
+    },
+    {
+      "symbol": "IREDA",
+      "aliases": [
+        "ireda",
+        "indian renewable energy"
+      ]
+    },
+    {
+      "symbol": "IRFC",
+      "aliases": [
+        "irfc",
+        "indian railway finance"
+      ]
+    },
+    {
+      "symbol": "ITC",
+      "aliases": [
+        "itc ltd",
+        "itc limited"
+      ]
+    },
+    {
+      "symbol": "JKCEMENT",
+      "aliases": [
+        "jk cement"
+      ]
+    },
+    {
+      "symbol": "JSWENERGY",
+      "aliases": [
+        "jsw energy"
+      ]
+    },
+    {
+      "symbol": "JSWSTEEL",
+      "aliases": [
+        "jsw steel"
+      ]
+    },
+    {
+      "symbol": "JUBLFOOD",
+      "aliases": [
+        "jubilant foodworks",
+        "dominos india"
+      ]
+    },
+    {
+      "symbol": "KALYANKJIL",
+      "aliases": [
+        "kalyan jewellers"
+      ]
+    },
+    {
+      "symbol": "KAYNES",
+      "aliases": [
+        "kaynes technology"
+      ]
+    },
+    {
+      "symbol": "KOTAKBANK",
+      "aliases": [
+        "kotak bank",
+        "kotak mahindra"
+      ]
+    },
+    {
+      "symbol": "KPITTECH",
+      "aliases": [
+        "kpit technologies",
+        "kpit tech"
+      ]
+    },
+    {
+      "symbol": "LATENTVIEW",
+      "aliases": [
+        "latentview analytics"
+      ]
+    },
+    {
+      "symbol": "LAURUSLABS",
+      "aliases": [
+        "laurus labs"
+      ]
+    },
+    {
+      "symbol": "LICHSGFIN",
+      "aliases": [
+        "lic housing",
+        "lic hsg"
+      ]
+    },
+    {
+      "symbol": "LICI",
+      "aliases": [
+        "lic",
+        "life insurance corporation",
+        "lici"
+      ]
+    },
+    {
+      "symbol": "LT",
+      "aliases": [
+        "larsen toubro",
+        "l&t"
+      ]
+    },
+    {
+      "symbol": "LTIM",
+      "aliases": [
+        "ltimindtree",
+        "lti mindtree"
+      ]
+    },
+    {
+      "symbol": "LTTS",
+      "aliases": [
+        "l&t technology",
+        "lt tech services",
+        "ltts"
+      ]
+    },
+    {
+      "symbol": "LUPIN",
+      "aliases": [
+        "lupin pharma",
+        "lupin"
+      ]
+    },
+    {
+      "symbol": "M&M",
+      "aliases": [
+        "mahindra",
+        "m&m"
+      ]
+    },
+    {
+      "symbol": "MANAPPURAM",
+      "aliases": [
+        "manappuram finance"
+      ]
+    },
+    {
+      "symbol": "MAPMYINDIA",
+      "aliases": [
+        "map my india",
+        "mappls"
+      ]
+    },
+    {
+      "symbol": "MARICO",
+      "aliases": [
+        "marico",
+        "parachute",
+        "saffola"
+      ]
+    },
+    {
+      "symbol": "MARUTI",
+      "aliases": [
+        "maruti suzuki",
+        "maruti"
+      ]
+    },
+    {
+      "symbol": "MAXHEALTH",
+      "aliases": [
+        "max healthcare",
+        "max hospital"
+      ]
+    },
+    {
+      "symbol": "MCDOWELL-N",
+      "aliases": [
+        "mcdowell",
+        "united spirits"
+      ]
+    },
+    {
+      "symbol": "MCX",
+      "aliases": [
+        "mcx",
+        "multi commodity exchange"
+      ]
+    },
+    {
+      "symbol": "MEDANTA",
+      "aliases": [
+        "medanta",
+        "global health"
+      ]
+    },
+    {
+      "symbol": "MFSL",
+      "aliases": [
+        "max financial",
+        "max life"
+      ]
+    },
+    {
+      "symbol": "MOTHERSON",
+      "aliases": [
+        "samvardhana motherson",
+        "motherson"
+      ]
+    },
+    {
+      "symbol": "MPHASIS",
+      "aliases": [
+        "mphasis"
+      ]
+    },
+    {
+      "symbol": "MRPL",
+      "aliases": [
+        "mangalore refinery",
+        "mrpl"
+      ]
+    },
+    {
+      "symbol": "NATCOPHARM",
+      "aliases": [
+        "natco pharma"
+      ]
+    },
+    {
+      "symbol": "NAUKRI",
+      "aliases": [
+        "info edge",
+        "naukri"
+      ]
+    },
+    {
+      "symbol": "NAVINFLUOR",
+      "aliases": [
+        "navin fluorine"
+      ]
+    },
+    {
+      "symbol": "NAZARA",
+      "aliases": [
+        "nazara technologies",
+        "nazara games"
+      ]
+    },
+    {
+      "symbol": "NESTLEIND",
+      "aliases": [
+        "nestle india",
+        "nestle"
+      ]
+    },
+    {
+      "symbol": "NETWORK18",
+      "aliases": [
+        "network18",
+        "news18",
+        "cnbc tv18"
+      ]
+    },
+    {
+      "symbol": "NLCINDIA",
+      "aliases": [
+        "nlc india",
+        "neyveli lignite"
+      ]
+    },
+    {
+      "symbol": "NMDC",
+      "aliases": [
+        "nmdc",
+        "national mineral"
+      ]
+    },
+    {
+      "symbol": "NTPC",
+      "aliases": [
+        "ntpc",
+        "national thermal power"
+      ]
+    },
+    {
+      "symbol": "NYKAA",
+      "aliases": [
+        "nykaa",
+        "fss"
+      ]
+    },
+    {
+      "symbol": "OBEROIRLTY",
+      "aliases": [
+        "oberoi realty"
+      ]
+    },
+    {
+      "symbol": "OFSS",
+      "aliases": [
+        "oracle financial",
+        "ofss"
+      ]
+    },
+    {
+      "symbol": "ONGC",
+      "aliases": [
+        "ongc",
+        "oil and natural gas"
+      ]
+    },
+    {
+      "symbol": "PAGEIND",
+      "aliases": [
+        "page industries",
+        "jockey india"
+      ]
+    },
+    {
+      "symbol": "PAYTM",
+      "aliases": [
+        "paytm",
+        "one97 communications"
+      ]
+    },
+    {
+      "symbol": "PCBL",
+      "aliases": [
+        "pcbl",
+        "phillips carbon"
+      ]
+    },
+    {
+      "symbol": "PERSISTENT",
+      "aliases": [
+        "persistent systems"
+      ]
+    },
+    {
+      "symbol": "PHOENIXLTD",
+      "aliases": [
+        "phoenix mills",
+        "phoenix mall"
+      ]
+    },
+    {
+      "symbol": "PIDILITE",
+      "aliases": [
+        "pidilite",
+        "fevicol",
+        "dr fixit"
+      ]
+    },
+    {
+      "symbol": "PIIND",
+      "aliases": [
+        "pi industries"
+      ]
+    },
+    {
+      "symbol": "POLICYBZR",
+      "aliases": [
+        "policybazaar",
+        "pb fintech"
+      ]
+    },
+    {
+      "symbol": "POLYCAB",
+      "aliases": [
+        "polycab india",
+        "polycab"
+      ]
+    },
+    {
+      "symbol": "POWERGRID",
+      "aliases": [
+        "power grid",
+        "powergrid"
+      ]
+    },
+    {
+      "symbol": "PRESTIGE",
+      "aliases": [
+        "prestige estates"
+      ]
+    },
+    {
+      "symbol": "RECLTD",
+      "aliases": [
+        "rec limited",
+        "rural electrification"
+      ]
+    },
+    {
+      "symbol": "RELIANCE",
+      "aliases": [
+        "reliance",
+        "ril",
+        "jio"
+      ]
+    },
+    {
+      "symbol": "ROUTE",
+      "aliases": [
+        "route mobile"
+      ]
+    },
+    {
+      "symbol": "RVNL",
+      "aliases": [
+        "rvnl",
+        "rail vikas nigam"
+      ]
+    },
+    {
+      "symbol": "SAIL",
+      "aliases": [
+        "sail",
+        "steel authority of india"
+      ]
+    },
+    {
+      "symbol": "SBICARD",
+      "aliases": [
+        "sbi card",
+        "sbi cards"
+      ]
+    },
+    {
+      "symbol": "SBILIFE",
+      "aliases": [
+        "sbi life"
+      ]
+    },
+    {
+      "symbol": "SBIN",
+      "aliases": [
+        "sbi",
+        "state bank of india"
+      ]
+    },
+    {
+      "symbol": "SHRIRAMFIN",
+      "aliases": [
+        "shriram finance"
+      ]
+    },
+    {
+      "symbol": "SIEMENS",
+      "aliases": [
+        "siemens india",
+        "siemens"
+      ]
+    },
+    {
+      "symbol": "SJVN",
+      "aliases": [
+        "sjvn"
+      ]
+    },
+    {
+      "symbol": "SOLARINDS",
+      "aliases": [
+        "solar industries"
+      ]
+    },
+    {
+      "symbol": "SONACOMS",
+      "aliases": [
+        "sona blt",
+        "sona comstar"
+      ]
+    },
+    {
+      "symbol": "SUNDARMFIN",
+      "aliases": [
+        "sundaram finance"
+      ]
+    },
+    {
+      "symbol": "SUNPHARMA",
+      "aliases": [
+        "sun pharma",
+        "sun pharmaceutical"
+      ]
+    },
+    {
+      "symbol": "SUPREMEIND",
+      "aliases": [
+        "supreme industries"
+      ]
+    },
+    {
+      "symbol": "TANLA",
+      "aliases": [
+        "tanla platforms"
+      ]
+    },
+    {
+      "symbol": "TATACHEM",
+      "aliases": [
+        "tata chemicals"
+      ]
+    },
+    {
+      "symbol": "TATACOMM",
+      "aliases": [
+        "tata communications",
+        "tata comm"
+      ]
+    },
+    {
+      "symbol": "TATACONSUM",
+      "aliases": [
+        "tata consumer",
+        "tata tea"
+      ]
+    },
+    {
+      "symbol": "TATAMOTORS",
+      "aliases": [
+        "tata motors"
+      ]
+    },
+    {
+      "symbol": "TATAPOWER",
+      "aliases": [
+        "tata power"
+      ]
+    },
+    {
+      "symbol": "TATASTEEL",
+      "aliases": [
+        "tata steel"
+      ]
+    },
+    {
+      "symbol": "TCS",
+      "aliases": [
+        "tcs",
+        "tata consultancy"
+      ]
+    },
+    {
+      "symbol": "TECHM",
+      "aliases": [
+        "tech mahindra"
+      ]
+    },
+    {
+      "symbol": "THERMAX",
+      "aliases": [
+        "thermax india"
+      ]
+    },
+    {
+      "symbol": "TITAGARH",
+      "aliases": [
+        "titagarh wagons",
+        "titagarh rail"
+      ]
+    },
+    {
+      "symbol": "TITAN",
+      "aliases": [
+        "titan company",
+        "titan watch"
+      ]
+    },
+    {
+      "symbol": "TORNTPHARM",
+      "aliases": [
+        "torrent pharma",
+        "torrent pharmaceutical"
+      ]
+    },
+    {
+      "symbol": "TORNTPOWER",
+      "aliases": [
+        "torrent power"
+      ]
+    },
+    {
+      "symbol": "TRENT",
+      "aliases": [
+        "trent",
+        "westside",
+        "zudio"
+      ]
+    },
+    {
+      "symbol": "TRIDENT",
+      "aliases": [
+        "trident limited"
+      ]
+    },
+    {
+      "symbol": "TVSMOTOR",
+      "aliases": [
+        "tvs motor",
+        "tvs apache"
+      ]
+    },
+    {
+      "symbol": "UCOBANK",
+      "aliases": [
+        "uco bank"
+      ]
+    },
+    {
+      "symbol": "UJJIVAN",
+      "aliases": [
+        "ujjivan small finance",
+        "ujjivan bank"
+      ]
+    },
+    {
+      "symbol": "ULTRACEMCO",
+      "aliases": [
+        "ultratech cement"
+      ]
+    },
+    {
+      "symbol": "UPL",
+      "aliases": [
+        "upl",
+        "united phosphorus"
+      ]
+    },
+    {
+      "symbol": "VBL",
+      "aliases": [
+        "varun beverages",
+        "pepsi india"
+      ]
+    },
+    {
+      "symbol": "VEDL",
+      "aliases": [
+        "vedanta",
+        "vedl"
+      ]
+    },
+    {
+      "symbol": "VGUARD",
+      "aliases": [
+        "v-guard",
+        "vguard"
+      ]
+    },
+    {
+      "symbol": "VOLTAS",
+      "aliases": [
+        "voltas",
+        "tata voltas"
+      ]
+    },
+    {
+      "symbol": "WELSPUNLIV",
+      "aliases": [
+        "welspun living"
+      ]
+    },
+    {
+      "symbol": "WIPRO",
+      "aliases": [
+        "wipro"
+      ]
+    },
+    {
+      "symbol": "YESBANK",
+      "aliases": [
+        "yes bank"
+      ]
+    },
+    {
+      "symbol": "ZEEL",
+      "aliases": [
+        "zee entertainment",
+        "zee tv"
+      ]
+    },
+    {
+      "symbol": "ZENSARTECH",
+      "aliases": [
+        "zensar technologies",
+        "zensar"
+      ]
+    },
+    {
+      "symbol": "ZOMATO",
+      "aliases": [
+        "zomato",
+        "blinkit"
+      ]
+    },
+    {
+      "symbol": "ZYDUSLIFE",
+      "aliases": [
+        "zydus lifesciences",
+        "cadila",
+        "zydus"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1176 @@
+"""StockSense — pure Indian stock analysis. Free core, ad-free, no premium
+gates, no trading, no buy/sell advice.
+
+Design: minimalist premium. Dark charcoal, off-white text, one mint accent,
+thin borders, generous space. Minimal outside, powerful inside.
+
+Run (Windows, one command at a time):
+  cd stocksense-rebuild
+  python -m pip install -r requirements.txt
+  python scripts/seed_demo.py
+  python -m streamlit run app.py
+
+Price data: Demo by default. Choose "Delayed (Yahoo Finance)" in the sidebar
+(or set STOCKSENSE_PROVIDER=yfinance) for delayed prototype prices; if that
+provider fails, StockSense falls back to clearly-labelled demo prices.
+News: empty until demo fixtures are loaded or public RSS feeds are refreshed.
+"""
+import os
+from pathlib import Path
+
+import streamlit as st
+
+from stocksense import analysis, auth, db, features, methodology, news_pipeline, providers
+from stocksense.config import DISCLAIMER, RSS_FEED_SOURCES
+from stocksense.nse_universe import default_universe, match_stocks
+from stocksense.security import escape_html, headline_link
+from stocksense.stock_data import (TIMEFRAMES, is_market_open, ist_now,
+                                   provider_from_name, selected_provider_name)
+from stocksense.ui_format import (data_badge, fmt_inr, fmt_num, fmt_pct,
+                                  fmt_score, labelled_rows, pretty_key)
+
+st.set_page_config(page_title="StockSense", page_icon="◐", layout="wide",
+                   initial_sidebar_state="expanded")
+db.init_db()
+features.seed_demo_events_ipos()
+universe = default_universe()
+
+# ------------------------------------------------------------------ design
+# Quiet expensive: charcoal, off-white, one mint accent, hairline borders.
+CSS = """
+<style>
+:root{
+  --bg:#0B0D10; --panel:#101318; --panel2:#0E1116;
+  --ink:#F2F4F3; --muted:#9AA3A8; --faint:#6B747A;
+  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.13);
+  --mint:#7FD8BE; --mint-dim:rgba(127,216,190,.12);
+  --red:#E08A8A; --amber:#D9B36A; --blue:#93B8D8;
+}
+html,body,[data-testid="stAppViewContainer"],.stApp{
+  background:var(--bg)!important; color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,
+    "Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+[data-testid="stHeader"]{background:transparent!important;height:0}
+[data-testid="stToolbar"],[data-testid="stDecoration"],
+#MainMenu,footer,[data-testid="stStatusWidget"]{display:none!important}
+.block-container{max-width:1180px;padding:2.6rem 2.2rem 4rem}
+h1,h2,h3{color:var(--ink);letter-spacing:-.03em;font-weight:650}
+h2{font-size:1.55rem;margin-top:2.4rem}
+h3{font-size:1.08rem;letter-spacing:-.01em}
+p,li,label,.stCaption,[data-testid="stCaptionContainer"]{color:var(--muted)}
+a{color:var(--mint);text-decoration:none}
+a:hover{text-decoration:underline}
+hr{border-color:var(--line)!important;margin:2rem 0}
+
+/* sidebar: quiet, branded, no radio-button look */
+[data-testid="stSidebar"]{background:#0D1014!important;
+  border-right:1px solid var(--line);min-width:264px;max-width:264px}
+[data-testid="stSidebar"] .block-container{padding:1.6rem 1.15rem 2rem}
+[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"]{
+  gap:2px}
+[data-testid="stSidebar"] [data-testid="stRadio"] label{
+  display:flex;align-items:center;width:100%;padding:.48rem .7rem;
+  border-radius:9px;cursor:pointer;border:1px solid transparent;
+  transition:background .15s ease}
+[data-testid="stSidebar"] [data-testid="stRadio"] label:hover{
+  background:rgba(255,255,255,.04)}
+[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked){
+  background:rgba(255,255,255,.06);border-color:var(--line)}
+[data-testid="stSidebar"] [data-testid="stRadio"] label>div:first-child{
+  display:none!important}
+[data-testid="stSidebar"] [data-testid="stRadio"] label p{
+  color:var(--muted);font-size:.93rem;margin:0}
+[data-testid="stSidebar"] [data-testid="stRadio"]
+  label:has(input:checked) p{color:var(--ink);font-weight:600}
+[data-testid="stSidebar"] h2,[data-testid="stSidebar"] h3{
+  font-size:.72rem;text-transform:uppercase;letter-spacing:.14em;
+  color:var(--faint);font-weight:600;margin:1.5rem 0 .55rem}
+[data-testid="stSidebarCollapseButton"]{color:var(--muted)}
+
+/* inputs + buttons */
+[data-testid="stTextInput"] input,[data-testid="stNumberInput"] input,
+[data-testid="stSelectbox"] div[data-baseweb="select"]>div,
+[data-testid="stMultiSelect"] div[data-baseweb="select"]>div,
+[data-testid="stTextArea"] textarea{
+  background:var(--panel)!important;color:var(--ink)!important;
+  border:1px solid var(--line2)!important;border-radius:10px!important}
+[data-testid="stTextInput"] input:focus{border-color:var(--mint)!important;
+  box-shadow:0 0 0 1px var(--mint-dim)}
+.stButton>button,[data-testid="stDownloadButton"]>button{
+  background:transparent;color:var(--ink);border:1px solid var(--line2);
+  border-radius:999px;padding:.42rem 1.05rem;font-weight:550;
+  transition:all .15s ease}
+.stButton>button:hover,[data-testid="stDownloadButton"]>button:hover{
+  border-color:var(--mint);color:var(--mint);background:var(--mint-dim)}
+[data-testid="stCheckbox"] label p{color:var(--muted);font-size:.9rem}
+[data-testid="stSlider"] [data-baseweb="slider"] div[role="slider"]{
+  background:var(--mint)!important;border-color:var(--mint)!important}
+[data-testid="stExpander"]{border:1px solid var(--line)!important;
+  border-radius:12px;background:var(--panel2)}
+[data-testid="stAlert"]{background:var(--panel)!important;
+  border:1px solid var(--line2)!important;border-radius:12px;color:var(--ink)}
+
+/* tabs: text only, mint underline */
+[data-testid="stTabs"] [data-baseweb="tab-list"]{
+  gap:1.6rem;border-bottom:1px solid var(--line);background:transparent}
+[data-testid="stTabs"] [data-baseweb="tab"]{
+  color:var(--muted);background:transparent;padding:.55rem 0;font-size:.94rem}
+[data-testid="stTabs"] [aria-selected="true"]{color:var(--ink)!important;
+  font-weight:600}
+[data-testid="stTabs"] [data-baseweb="tab-highlight"]{
+  background:var(--mint)!important;height:2px}
+[data-testid="stTabs"] [data-baseweb="tab-border"]{display:none}
+
+/* horizontal radio = quiet pills (timeframes, chart type) */
+[data-testid="stMain"] [data-testid="stRadio"] div[role="radiogroup"]{
+  gap:4px;flex-wrap:wrap}
+[data-testid="stMain"] [data-testid="stRadio"] label{
+  padding:.3rem .8rem;border-radius:999px;border:1px solid transparent;
+  cursor:pointer}
+[data-testid="stMain"] [data-testid="stRadio"] label>div:first-child{
+  display:none!important}
+[data-testid="stMain"] [data-testid="stRadio"] label p{
+  color:var(--muted);font-size:.88rem;margin:0}
+[data-testid="stMain"] [data-testid="stRadio"] label:has(input:checked){
+  background:rgba(255,255,255,.07);border-color:var(--line2)}
+[data-testid="stMain"] [data-testid="stRadio"] label:has(input:checked) p{
+  color:var(--ink);font-weight:600}
+
+/* metrics + tables */
+[data-testid="stMetric"]{background:transparent;border:none;
+  border-top:1px solid var(--line);border-radius:0;padding:.85rem 0 .2rem}
+[data-testid="stMetricLabel"]{font-size:.7rem;text-transform:uppercase;
+  letter-spacing:.13em;color:var(--faint)!important}
+[data-testid="stMetricValue"]{font-size:1.55rem;font-weight:650;
+  letter-spacing:-.02em;color:var(--ink)}
+[data-testid="stMetricDelta"]{font-size:.82rem}
+[data-testid="stDataFrame"]{border:1px solid var(--line);border-radius:12px;
+  overflow:hidden}
+[data-testid="stDataFrame"] *{font-size:.9rem}
+
+/* StockSense components */
+.ss-brand{font-size:1.28rem;font-weight:700;letter-spacing:-.03em;
+  color:var(--ink)}
+.ss-brand span{color:var(--mint)}
+.ss-brandsub{color:var(--faint);font-size:.8rem;margin:.15rem 0 1.2rem}
+.ss-eyebrow{font-size:.7rem;text-transform:uppercase;letter-spacing:.16em;
+  color:var(--faint);font-weight:600}
+.ss-hero{font-size:3.1rem;line-height:1.08;letter-spacing:-.035em;
+  font-weight:680;color:var(--ink);max-width:720px;margin:.4rem 0 .9rem}
+.ss-herosub{color:var(--muted);font-size:1.05rem;line-height:1.55;
+  max-width:560px;margin-bottom:1.6rem}
+.ss-page{font-size:2rem;letter-spacing:-.03em;font-weight:680;
+  color:var(--ink);margin:.2rem 0 .35rem}
+.ss-pagesub{color:var(--muted);max-width:640px;line-height:1.55;
+  margin-bottom:1.4rem}
+.ss-badge{display:inline-block;padding:.14rem .62rem;border-radius:999px;
+  font-size:.74rem;font-weight:600;border:1px solid var(--line2);
+  color:var(--muted);vertical-align:middle}
+.ss-orange{color:var(--amber);border-color:rgba(217,179,106,.4)}
+.ss-blue{color:var(--blue);border-color:rgba(147,184,216,.4)}
+.ss-green{color:var(--mint);border-color:rgba(127,216,190,.45)}
+.ss-red{color:var(--red);border-color:rgba(224,138,138,.4)}
+.ss-gray{color:var(--muted)}
+.ss-card{border:1px solid var(--line);border-radius:14px;
+  background:var(--panel2);padding:1.05rem 1.15rem;margin-bottom:.65rem}
+.ss-card a{color:var(--ink);font-weight:550}
+.ss-card a:hover{color:var(--mint)}
+.ss-muted{color:var(--muted);font-size:.87rem}
+.ss-faint{color:var(--faint);font-size:.82rem}
+.ss-statrow{display:flex;flex-wrap:wrap;gap:0;border-top:1px solid var(--line);
+  border-bottom:1px solid var(--line);margin:1.2rem 0}
+.ss-stat{flex:1 1 160px;padding:1rem 1.1rem 1rem 0}
+.ss-stat+.ss-stat{border-left:1px solid var(--line);padding-left:1.1rem}
+.ss-stat .k{font-size:.68rem;text-transform:uppercase;letter-spacing:.14em;
+  color:var(--faint);font-weight:600}
+.ss-stat .v{font-size:1.5rem;font-weight:660;letter-spacing:-.02em;
+  color:var(--ink);margin:.25rem 0 .1rem}
+.ss-stat .s{color:var(--muted);font-size:.85rem}
+.ss-pos{color:var(--mint)!important}.ss-neg{color:var(--red)!important}
+.ss-list{border-top:1px solid var(--line)}
+.ss-row{display:flex;justify-content:space-between;align-items:baseline;
+  gap:1rem;padding:.72rem 0;border-bottom:1px solid var(--line)}
+.ss-row .sym{color:var(--ink);font-weight:600;font-size:.95rem}
+.ss-row .co{color:var(--faint);font-size:.83rem}
+.ss-row .num{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.ss-row .chg{font-size:.85rem;font-variant-numeric:tabular-nums}
+.ss-heat{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));
+  gap:8px;margin:.6rem 0 .4rem}
+.ss-tile{border:1px solid var(--line);border-radius:12px;padding:.85rem .95rem;
+  background:var(--panel2)}
+.ss-tile .sec{color:var(--ink);font-weight:600;font-size:.92rem;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ss-tile .avg{font-size:1.25rem;font-weight:660;letter-spacing:-.02em;
+  margin:.3rem 0 .15rem;font-variant-numeric:tabular-nums}
+.ss-tile .meta{color:var(--faint);font-size:.78rem}
+.ss-up{background:rgba(127,216,190,.07);border-color:rgba(127,216,190,.22)}
+.ss-down{background:rgba(224,138,138,.06);border-color:rgba(224,138,138,.2)}
+.ss-flat{background:var(--panel2)}
+.ss-empty{border:1px dashed var(--line2);border-radius:14px;
+  padding:1.4rem 1.5rem;margin:.8rem 0}
+.ss-empty .t{color:var(--ink);font-weight:620;font-size:1rem;margin-bottom:.35rem}
+.ss-empty .b{color:var(--muted);line-height:1.55;max-width:560px}
+.ss-cols{display:flex;flex-wrap:wrap;gap:2.2rem;border-top:1px solid var(--line);
+  padding-top:1.6rem;margin-top:2.6rem}
+.ss-col{flex:1 1 220px}
+.ss-col .t{color:var(--ink);font-weight:620;margin-bottom:.4rem}
+.ss-col .b{color:var(--muted);line-height:1.55;font-size:.93rem}
+.ss-footer{border-top:1px solid var(--line);margin-top:3.2rem;
+  padding-top:1.1rem;display:flex;justify-content:space-between;flex-wrap:wrap;
+  gap:1rem;color:var(--faint);font-size:.82rem}
+.ss-price{font-size:2.5rem;font-weight:680;letter-spacing:-.03em;
+  color:var(--ink);line-height:1.1}
+.ss-stockname{font-size:1.7rem;font-weight:670;letter-spacing:-.025em;
+  color:var(--ink)}
+@media(max-width:760px){.ss-hero{font-size:2.15rem}
+  .block-container{padding:1.6rem 1.1rem 3rem}
+  .ss-stat+.ss-stat{border-left:none;padding-left:0}}
+
+/* mobile navigation: hidden on desktop, obvious on phones */
+.st-key-ss_mobile_nav{display:none}
+@media(max-width:860px){
+  .block-container{padding-top:4.2rem}
+  .st-key-ss_mobile_nav{display:block;border:1px solid var(--line2);
+    border-radius:16px;background:var(--panel2);
+    padding:1rem 1rem .6rem;margin-bottom:1.4rem}
+  .ss-mobile-brand{font-size:1.15rem;font-weight:700;letter-spacing:-.03em;
+    color:var(--ink)}
+  .ss-mobile-brand span{color:var(--mint)}
+  .ss-mobile-hint{color:var(--faint);font-size:.8rem;margin:.2rem 0 .8rem}
+  .st-key-ss_mobile_nav [data-testid="stSelectbox"] label p{
+    color:var(--faint);font-size:.7rem;text-transform:uppercase;
+    letter-spacing:.14em;font-weight:600}
+  /* collapsed sidebar button: big, branded, easy to tap */
+  [data-testid="stSidebarCollapsedControl"],
+  [data-testid="stExpandSidebarButton"]{
+    display:flex!important;align-items:center;justify-content:center;
+    width:44px;height:44px;top:.7rem!important;left:.7rem!important;
+    background:var(--panel)!important;color:var(--mint)!important;
+    border:1px solid rgba(127,216,190,.45)!important;border-radius:12px!important;
+    box-shadow:0 4px 18px rgba(0,0,0,.45);z-index:1000001!important}
+  [data-testid="stSidebarCollapsedControl"] svg,
+  [data-testid="stExpandSidebarButton"] svg{width:22px;height:22px}
+}
+</style>
+"""
+st.markdown(CSS, unsafe_allow_html=True)
+
+
+# ------------------------------------------------------------------ helpers
+def badge_html(chart):
+    label, colour = data_badge(chart)
+    return f'<span class="ss-badge ss-{colour}">{escape_html(label)}</span>'
+
+
+def badge(chart):
+    st.markdown(badge_html(chart), unsafe_allow_html=True)
+
+
+def eyebrow(text):
+    st.markdown(f'<div class="ss-eyebrow">{escape_html(text)}</div>',
+                unsafe_allow_html=True)
+
+
+def page_head(title, sub=""):
+    st.markdown(f'<div class="ss-page">{escape_html(title)}</div>'
+                + (f'<div class="ss-pagesub">{escape_html(sub)}</div>' if sub else ""),
+                unsafe_allow_html=True)
+
+
+def stat_row(items):
+    """items: (label, value, sub, value_class) — quiet divided stats."""
+    cells = "".join(
+        f'<div class="ss-stat"><div class="k">{escape_html(k)}</div>'
+        f'<div class="v {cls}">{escape_html(str(v))}</div>'
+        f'<div class="s">{escape_html(str(s))}</div></div>'
+        for k, v, s, cls in items)
+    st.markdown(f'<div class="ss-statrow">{cells}</div>', unsafe_allow_html=True)
+
+
+def metric_row(items):
+    cols = st.columns(len(items))
+    for col, (label, value, delta) in zip(cols, items):
+        col.metric(label, value, delta=delta)
+
+
+def empty_state(title, body):
+    st.markdown(f'<div class="ss-empty"><div class="t">{escape_html(title)}</div>'
+                f'<div class="b">{escape_html(body)}</div></div>',
+                unsafe_allow_html=True)
+
+
+def clean_table(rows, columns=None):
+    if not rows:
+        st.caption("Nothing to show yet.")
+        return
+    if columns:
+        rows = [{pretty_key(c): r.get(c) for c in columns} for r in rows]
+    else:
+        rows = [{pretty_key(k): v for k, v in r.items()} for r in rows]
+    st.dataframe(rows, use_container_width=True, hide_index=True)
+
+
+def mover_list(rows, empty_title, empty_body):
+    if not rows:
+        empty_state(empty_title, empty_body)
+        return
+    html = ['<div class="ss-list">']
+    for r in rows:
+        chg = r.get("change_pct")
+        cls = "ss-pos" if (chg or 0) >= 0 else "ss-neg"
+        html.append(
+            f'<div class="ss-row"><div><span class="sym">{escape_html(r["symbol"])}</span> '
+            f'<span class="co">{escape_html(r.get("company") or "")}</span></div>'
+            f'<div class="num">{escape_html(fmt_num(r.get("last_close")))}'
+            f'<div class="chg {cls}">{escape_html(fmt_pct(chg))}</div></div></div>')
+    html.append("</div>")
+    st.markdown("".join(html), unsafe_allow_html=True)
+
+
+def sentiment_list(rows, empty_title, empty_body):
+    if not rows:
+        empty_state(empty_title, empty_body)
+        return
+    html = ['<div class="ss-list">']
+    for r in rows:
+        score = r.get("sentiment_score")
+        tone = r.get("conclusion") or (
+            "Positive" if (score or 50) >= 58 else
+            "Negative" if (score or 50) <= 42 else "Neutral")
+        colour = {"Positive": "green", "Negative": "red"}.get(tone, "gray")
+        articles = (r.get("positive_count", 0) + r.get("negative_count", 0)
+                    + r.get("neutral_count", 0)) or r.get("article_count", 0)
+        html.append(
+            f'<div class="ss-row"><div><span class="sym">'
+            f'{escape_html(r["stock_ticker"])}</span> '
+            f'<span class="co">{articles} headline(s)</span></div>'
+            f'<div><span class="ss-badge ss-{colour}">{escape_html(tone)} · '
+            f'{escape_html(fmt_num(score, 0))}/100</span></div></div>')
+    html.append("</div>")
+    st.markdown("".join(html), unsafe_allow_html=True)
+
+
+def heatmap_tiles(rows):
+    if not rows:
+        empty_state("No sector data yet",
+                    "Sector tiles appear once movers are computed from the "
+                    "loaded universe.")
+        return
+    tiles = []
+    for r in rows:
+        avg = r.get("avg_change_pct") or 0
+        cls = "ss-up" if avg > 0.05 else "ss-down" if avg < -0.05 else "ss-flat"
+        vcls = "ss-pos" if avg > 0.05 else "ss-neg" if avg < -0.05 else ""
+        tiles.append(
+            f'<div class="ss-tile {cls}"><div class="sec">'
+            f'{escape_html(r["sector"])}</div>'
+            f'<div class="avg {vcls}">{escape_html(fmt_pct(avg))}</div>'
+            f'<div class="meta">{r["advancers"]} advancing · '
+            f'{r["decliners"]} declining · {r["stocks"]} sampled</div></div>')
+    st.markdown(f'<div class="ss-heat">{"".join(tiles)}</div>',
+                unsafe_allow_html=True)
+
+
+def price_chart(chart, tech, key, show_overlays=True):
+    """One beautiful chart. Plotly if available, line_chart fallback."""
+    candles = chart["candles"]
+    if not candles:
+        empty_state("No chart data", "The provider returned no candles.")
+        return
+    c1, c2, c3, c4 = st.columns([2, 1, 1, 1])
+    kind = c1.radio("Chart type", ["Line", "Candles"], horizontal=True,
+                    key=key + "_kind", label_visibility="collapsed")
+    show_sma = show_overlays and c2.checkbox("SMA 20", value=True, key=key + "_sma")
+    show_ema = show_overlays and c3.checkbox("EMA 20", value=False, key=key + "_ema")
+    show_vol = c4.checkbox("Volume", value=True, key=key + "_vol")
+    try:
+        import plotly.graph_objects as go
+        from plotly.subplots import make_subplots
+    except Exception:
+        series = {"Close": [c["close"] for c in candles]}
+        if show_sma:
+            series["SMA 20"] = tech["series"]["sma_20"]
+        if show_ema:
+            series["EMA 20"] = tech["series"]["ema_20"]
+        st.line_chart(series)
+        st.caption(f"{chart['delay_label']} · as of "
+                   f"{str(chart.get('as_of') or '—')[:16].replace('T', ' ')}")
+        return
+    times = [c["time"] for c in candles]
+    closes = [c["close"] for c in candles]
+    fig = make_subplots(rows=2 if show_vol else 1, cols=1, shared_xaxes=True,
+                        row_heights=[0.82, 0.18] if show_vol else [1],
+                        vertical_spacing=0.03)
+    if kind == "Candles":
+        fig.add_trace(go.Candlestick(
+            x=times, open=[c["open"] for c in candles],
+            high=[c["high"] for c in candles], low=[c["low"] for c in candles],
+            close=closes, name="Price",
+            increasing=dict(line=dict(color="#7FD8BE", width=1),
+                            fillcolor="rgba(127,216,190,.55)"),
+            decreasing=dict(line=dict(color="#E08A8A", width=1),
+                            fillcolor="rgba(224,138,138,.55)")), row=1, col=1)
+    else:
+        fig.add_trace(go.Scatter(
+            x=times, y=closes, name="Close", mode="lines",
+            line=dict(color="#7FD8BE", width=2),
+            fill="tozeroy", fillcolor="rgba(127,216,190,.08)"), row=1, col=1)
+    if show_sma:
+        fig.add_trace(go.Scatter(x=times, y=tech["series"]["sma_20"],
+                                 name="SMA 20", mode="lines",
+                                 line=dict(color="#9AA3A8", width=1.2)),
+                      row=1, col=1)
+    if show_ema:
+        fig.add_trace(go.Scatter(x=times, y=tech["series"]["ema_20"],
+                                 name="EMA 20", mode="lines",
+                                 line=dict(color="#D9B36A", width=1.2,
+                                           dash="dot")), row=1, col=1)
+    if show_vol:
+        colours = ["rgba(127,216,190,.45)" if c["close"] >= c["open"]
+                   else "rgba(224,138,138,.45)" for c in candles]
+        fig.add_trace(go.Bar(x=times, y=[c.get("volume") or 0 for c in candles],
+                             name="Volume", marker_color=colours,
+                             marker_line_width=0), row=2, col=1)
+    fig.update_layout(
+        height=430, margin=dict(l=8, r=8, t=12, b=8),
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color="#9AA3A8", size=11,
+                  family="-apple-system,Segoe UI,Inter,Roboto,sans-serif"),
+        showlegend=False, hovermode="x unified",
+        xaxis=dict(gridcolor="rgba(255,255,255,.04)", zeroline=False,
+                   rangeslider=dict(visible=False)),
+        yaxis=dict(gridcolor="rgba(255,255,255,.05)", zeroline=False,
+                   side="right", tickprefix="₹"))
+    if show_vol:
+        fig.update_xaxes(gridcolor="rgba(255,255,255,.04)", row=2, col=1)
+        fig.update_yaxes(gridcolor="rgba(255,255,255,.04)", zeroline=False,
+                         side="right", row=2, col=1)
+    st.plotly_chart(fig, use_container_width=True,
+                    config={"displayModeBar": False})
+    st.caption(f"{chart['delay_label']} · as of "
+               f"{str(chart.get('as_of') or '—')[:16].replace('T', ' ')} · "
+               "Indicators describe the chart; they are not signals.")
+
+
+def footer():
+    st.markdown(
+        '<div class="ss-footer"><div>Analysis only. Not investment advice.</div>'
+        '<div>Free forever. No paywall.</div>'
+        f'<div>{escape_html(DISCLAIMER)}</div></div>',
+        unsafe_allow_html=True)
+
+
+# ------------------------------------------------------------------ sidebar
+PAGES = ["Market Home", "Stock Analysis", "Compare", "Screener",
+         "Watchlists", "Alerts", "Portfolio", "Events & IPO", "Methodology"]
+PROVIDER_CHOICES = ["Demo prices", "Delayed (Yahoo Finance)"]
+st.session_state.setdefault("ss_page", "Market Home")
+st.session_state.setdefault("ss_page_mobile", st.session_state["ss_page"])
+st.session_state.setdefault(
+    "ss_provider",
+    "Delayed (Yahoo Finance)" if selected_provider_name() == "yfinance"
+    else "Demo prices")
+st.session_state.setdefault("ss_provider_mobile",
+                            st.session_state["ss_provider"])
+
+
+def _sync_page_from_sidebar():
+    st.session_state["ss_page_mobile"] = st.session_state["ss_page"]
+
+
+def _sync_page_from_mobile():
+    st.session_state["ss_page"] = st.session_state["ss_page_mobile"]
+
+
+def _sync_provider_from_sidebar():
+    st.session_state["ss_provider_mobile"] = st.session_state["ss_provider"]
+
+
+def _sync_provider_from_mobile():
+    st.session_state["ss_provider"] = st.session_state["ss_provider_mobile"]
+
+
+with st.sidebar:
+    st.markdown('<div class="ss-brand">Stock<span>Sense</span></div>'
+                '<div class="ss-brandsub">Indian stock analysis · Free</div>',
+                unsafe_allow_html=True)
+    show_admin = st.checkbox(
+        "Show admin tools", value=os.environ.get("STOCKSENSE_ADMIN") == "1",
+        help="Pipeline status and table counts. Hidden from normal users.")
+    pages = list(PAGES)
+    if show_admin:
+        pages.append("Admin Status")
+    if st.session_state["ss_page"] not in pages:
+        st.session_state["ss_page"] = "Market Home"
+        st.session_state["ss_page_mobile"] = "Market Home"
+    page = st.radio("Go to", pages, key="ss_page",
+                    on_change=_sync_page_from_sidebar,
+                    label_visibility="collapsed")
+
+    st.markdown("### Price data")
+    provider_choice = st.radio(
+        "Chart prices",
+        PROVIDER_CHOICES,
+        key="ss_provider", on_change=_sync_provider_from_sidebar,
+        help="Demo = synthetic prices for testing the app. Delayed = Yahoo "
+             "Finance via yfinance, delayed and prototype-only — never "
+             "real-time. If delayed data fails, demo prices are shown and "
+             "labelled as a fallback.")
+    provider = provider_from_name(
+        "yfinance" if provider_choice.startswith("Delayed") else "demo")
+    if provider.name == "demo":
+        st.caption("Demo prices — the stock list and analysis logic are "
+                   "real, the prices are synthetic and labelled.")
+    else:
+        st.caption("Delayed Yahoo Finance prices. Prototype only, not "
+                   "licensed for public redistribution.")
+
+    st.markdown("### News")
+    last = news_pipeline.last_run()
+    if last:
+        st.caption(f"Last refresh: {last['status']} · fetched "
+                   f"{last['fetched']} · published {last['published']} · "
+                   f"duplicates {last['duplicates']}")
+        if last["error"]:
+            st.caption(last["error"])
+    else:
+        st.caption("No news refresh yet. Headlines appear as evidence in "
+                   "the News Analysis tab after a refresh.")
+    if st.button("Refresh real RSS news", use_container_width=True):
+        with st.spinner("Fetching public RSS feeds… a failed feed keeps "
+                        "the last good headlines."):
+            report = news_pipeline.run_ingestion(
+                news_pipeline.RSSFetcher(), universe)
+        if report["status"] == "ok":
+            st.success(f"Published {report['published']} new headline "
+                       f"matches ({report['duplicates']} duplicates skipped, "
+                       f"{report['fetched']} articles fetched).")
+        else:
+            st.error("Refresh did not publish anything — previous headlines "
+                     f"were kept. {report['error']}")
+        for fr in report.get("feed_results", []):
+            st.caption(("✓ " if fr["ok"] else "⚠ ") +
+                       f"{fr['name']}: {fr['articles']} articles" +
+                       (f" — {fr['error']}" if fr["error"] else ""))
+        st.rerun()
+    if st.button("Load demo news (labelled)", use_container_width=True):
+        report = news_pipeline.run_ingestion(
+            news_pipeline.FixtureFetcher(news_pipeline.DEMO_ARTICLES), universe)
+        st.success(f"Demo news loaded: {report['published']} headline matches.")
+        st.rerun()
+    with st.expander("RSS sources"):
+        for feed in RSS_FEED_SOURCES:
+            st.caption(f"• {feed['name']}")
+        st.caption("Headlines link out to the publisher. StockSense stores "
+                   "headline, source and time as evidence — not article bodies.")
+
+    st.markdown("### Account")
+    user = st.session_state.get("user")
+    if user:
+        st.caption(f"Logged in as {user['username']} — your watchlists, "
+                   "alerts, portfolio and saved screens are private to "
+                   "this account.")
+        if st.button("Log out", use_container_width=True):
+            st.session_state.pop("user", None)
+            st.rerun()
+    else:
+        st.caption("Guest mode (local). Create an account to isolate your data.")
+        uname = st.text_input("Username", key="auth_user")
+        passwd = st.text_input("Password", type="password", key="auth_pass")
+        c1, c2 = st.columns(2)
+        if c1.button("Log in"):
+            found = auth.authenticate(uname, passwd)
+            if found:
+                st.session_state["user"] = found
+                st.rerun()
+            else:
+                st.error("Invalid username or password.")
+        if c2.button("Register"):
+            try:
+                st.session_state["user"] = auth.register(uname, passwd)
+                st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
+    user_id = st.session_state.get("user", {}).get("id", auth.GUEST_USER_ID)
+    st.caption("Local accounts with user isolation. Public deployment still "
+               "needs HTTPS, rate limiting and licensed data.")
+
+
+# ------------------------------------------------------- mobile navigation
+# Streamlit collapses the sidebar on phones, so give phone users an obvious
+# in-page menu. CSS shows this bar only on small screens; desktop is
+# unchanged. Both menus write to the same synced session state.
+with st.container(key="ss_mobile_nav"):
+    st.markdown('<div class="ss-mobile-brand">Stock<span>Sense</span></div>'
+                '<div class="ss-mobile-hint">Indian stock analysis · Free. '
+                'Use the menu below, or tap the mint &raquo; button at the '
+                'top-left for account and news refresh.</div>',
+                unsafe_allow_html=True)
+    if st.session_state["ss_page_mobile"] not in pages:
+        st.session_state["ss_page_mobile"] = st.session_state["ss_page"]
+    st.selectbox("Go to", pages, key="ss_page_mobile",
+                 on_change=_sync_page_from_mobile)
+    with st.expander("Price data"):
+        st.radio("Chart prices", PROVIDER_CHOICES, horizontal=True,
+                 key="ss_provider_mobile",
+                 on_change=_sync_provider_from_mobile,
+                 help="Demo = synthetic prices, clearly labelled. Delayed = "
+                      "Yahoo Finance, delayed and prototype-only, never "
+                      "real-time.")
+        st.caption("Demo prices are synthetic and labelled. Delayed prices "
+                   "are Yahoo Finance, prototype-only.")
+page = st.session_state["ss_page"]
+
+
+def pick_stock(key="stock", label="Search any stock"):
+    query = st.text_input(label, "RELIANCE", key=key,
+                          placeholder="Symbol or company name",
+                          help=f"Search {len(universe):,} NSE securities.")
+    results = universe.search(query, limit=20)
+    if not results:
+        empty_state("No matching stock",
+                    "Try a symbol like RELIANCE or TCS, or part of a company "
+                    "name. Coverage is the loaded NSE universe "
+                    f"({len(universe):,} securities).")
+        st.stop()
+    labels = {f"{s.symbol} — {s.company_name}": s for s in results}
+    return labels[st.selectbox("Stock", list(labels), key=key + "_sel",
+                               label_visibility="collapsed")]
+
+
+# ------------------------------------------------------------------ pages
+if page == "Market Home":
+    home = analysis.market_home(universe, provider=provider)
+    eyebrow(f"Market {'open' if is_market_open() else 'closed'} · "
+            f"{ist_now():%d %b %Y, %H:%M IST}")
+    st.markdown('<div class="ss-hero">Understand Indian stocks '
+                'before you decide.</div>'
+                '<div class="ss-herosub">Charts, news sentiment and '
+                f'fundamentals for {len(universe):,} NSE stocks. '
+                'Free, with no trading pressure.</div>',
+                unsafe_allow_html=True)
+    stat_row([(idx["name"], fmt_num(idx["last"]),
+               fmt_pct(idx["change_pct"]),
+               "ss-pos" if (idx["change_pct"] or 0) >= 0 else "ss-neg")
+              for idx in home["indices"]] +
+             [("Universe", f"{len(universe):,}", "NSE securities loaded", "")])
+    if home["indices"]:
+        st.caption(home["indices"][0]["delay_label"] +
+                   ". Open Stock Analysis and search any symbol or company "
+                   "name to see its chart, news evidence and analysis tabs.")
+    col1, col2 = st.columns(2, gap="large")
+    with col1:
+        st.markdown("## Top gainers")
+        mover_list(home["gainers"], "No movers yet",
+                   "Movers appear once chart data loads for the sampled "
+                   "universe.")
+        st.markdown("## Most in the news")
+        sentiment_list(home["most_news"], "No news evidence yet",
+                       "Refresh RSS news from the sidebar — stocks with the "
+                       "most matched headlines will appear here.")
+    with col2:
+        st.markdown("## Top losers")
+        mover_list(home["losers"], "No movers yet",
+                   "Movers appear once chart data loads for the sampled "
+                   "universe.")
+        st.markdown("## News tone leaders")
+        sentiment_list(home["sentiment_leaders"], "No sentiment yet",
+                       "Sentiment leaders appear after a news refresh "
+                       "publishes matched headlines.")
+    st.markdown("## Sectors")
+    heatmap_tiles(home["sector_heatmap"])
+    st.caption(home["note"] +
+               f" Sample: {home['movers_sample']} of "
+               f"{home['universe_size']:,} stocks.")
+    st.markdown(
+        '<div class="ss-cols">'
+        '<div class="ss-col"><div class="t">News with evidence</div>'
+        '<div class="b">See what moved the tone, with sources, timestamps '
+        'and match confidence. No black-box score.</div></div>'
+        '<div class="ss-col"><div class="t">Technicals explained</div>'
+        '<div class="b">Trend, momentum and support in plain language — '
+        'described, never sold as signals.</div></div>'
+        '<div class="ss-col"><div class="t">Fundamentals without paywall</div>'
+        '<div class="b">Valuation, quality and growth when a lawful source '
+        'is imported. Never invented numbers.</div></div></div>',
+        unsafe_allow_html=True)
+    footer()
+
+elif page == "Stock Analysis":
+    page_head("Stock analysis",
+              "One stock, every angle: chart, news evidence, technicals, "
+              "fundamentals, peers, risk and validation.")
+    sec = pick_stock()
+    tf = st.radio("Timeframe", list(TIMEFRAMES), index=3, horizontal=True,
+                  label_visibility="collapsed")
+    data = analysis.stock_page(sec.symbol, universe, timeframe=tf,
+                               provider=provider)
+    chart, tech = data["chart"], data["technical"]
+    agg = data["news"]["aggregate"]
+    fund = data["fundamental"]
+    st.markdown(
+        f'<div class="ss-eyebrow">{escape_html(sec.exchange or "NSE")} · '
+        f'{escape_html(sec.sector or "Unclassified")}</div>'
+        f'<div class="ss-stockname">{escape_html(sec.company_name)} '
+        f'<span class="ss-muted">— {escape_html(sec.symbol)}</span></div>',
+        unsafe_allow_html=True)
+    chg = tech.get("change_pct")
+    chg_cls = "ss-pos" if (chg or 0) >= 0 else "ss-neg"
+    st.markdown(
+        f'<div class="ss-price">{escape_html(fmt_inr(tech.get("last_close")))} '
+        f'<span class="{chg_cls}" style="font-size:1.05rem">'
+        f'{escape_html(fmt_pct(chg))}</span> {badge_html(chart)}</div>'
+        f'<div class="ss-faint">ISIN {escape_html(sec.isin or "—")} · '
+        f'Indices {escape_html(", ".join(sec.indices) or "—")} · '
+        f'{escape_html(chart["delay_label"])}</div>',
+        unsafe_allow_html=True)
+    if chart.get("fallback_reason"):
+        st.warning(chart["fallback_reason"])
+    if fund["available"] and not fund["is_demo"]:
+        f = fund["fields"]
+        fund_value = f"P/E {fmt_num(f.get('pe'))}"
+        fund_sub = f"ROE {fmt_num(f.get('roe_pct'))}% · as of {fund.get('as_of_date') or '—'}"
+    elif fund["available"]:
+        fund_value, fund_sub = "Demo only", "Illustrative, not real ratios"
+    else:
+        fund_value, fund_sub = "Not imported", "No lawful source yet — never invented"
+    trend = data["scorecards"].get("technical_trend", {}).get("score")
+    stat_row([
+        ("News tone",
+         f"{agg['conclusion']} {fmt_num(agg['score'], 0)}/100"
+         if agg["article_count"] else "No evidence",
+         f"Confidence {agg['confidence']:.0%} · {agg['article_count']} headline(s)",
+         ""),
+        ("Technical trend",
+         fmt_score(trend) if trend is not None else "—",
+         f"RSI {fmt_num(tech.get('rsi_14'))} · descriptive only", ""),
+        ("Fundamentals", fund_value, fund_sub, ""),
+    ])
+    price_chart(chart, tech, key="stock")
+    tabs = st.tabs(["Overview", "News", "Technicals", "Fundamentals",
+                    "Peers", "Risk", "Backtest"])
+    with tabs[0]:
+        st.markdown("## Scorecards")
+        st.caption("Transparent formulas with inputs shown. A score "
+                   "describes the loaded data — it is not a recommendation.")
+        for name, card in data["scorecards"].items():
+            st.markdown(
+                f'<div class="ss-card"><div class="ss-eyebrow">'
+                f'{escape_html(pretty_key(name))}</div>'
+                f'<div style="font-size:1.7rem;font-weight:660;'
+                f'color:var(--ink)">{escape_html(fmt_score(card["score"]))}</div>'
+                f'<div class="ss-muted">{escape_html(card["formula"])}</div></div>',
+                unsafe_allow_html=True)
+            clean_table(labelled_rows(card["inputs"]))
+        st.download_button("Download PDF snapshot",
+                           features.pdf_stock_snapshot(sec.symbol, universe,
+                                                       provider=provider),
+                           file_name=f"{sec.symbol}-stocksense.pdf",
+                           mime="application/pdf")
+    with tabs[1]:
+        metric_row([
+            ("News tone", agg["conclusion"], None),
+            ("Sentiment score",
+             fmt_score(agg["score"]) if agg["article_count"] else "No evidence",
+             None),
+            ("Articles", str(agg["article_count"]), None),
+            ("Confidence", f"{agg['confidence']:.0%}", agg["confidence_label"]),
+        ])
+        st.caption(agg["explanation"])
+        st.caption("Spike check: " + data["news"]["spike"]["explanation"])
+        if data["news"]["history"]:
+            st.markdown("## Sentiment history")
+            st.line_chart({h["day"]: h["sentiment_score"]
+                           for h in data["news"]["history"]})
+        st.markdown("## Headline evidence")
+        if not data["news"]["evidence"]:
+            empty_state("No matched headlines yet",
+                        "Refresh real RSS news from the sidebar, or load the "
+                        "labelled demo news. A score of 50 with zero articles "
+                        "means “no evidence”, not neutral coverage.")
+        for e in data["news"]["evidence"]:
+            colour = {"Positive": "green", "Negative": "red"}.get(e["label"], "gray")
+            st.markdown(
+                f'<div class="ss-card">{headline_link(e["headline"], e.get("source_link"))}'
+                f'<br><span class="ss-badge ss-{colour}">{escape_html(e["label"])} · '
+                f'{fmt_num(e["score"], 0)}/100</span> '
+                f'<span class="ss-muted">{escape_html(e.get("source") or "unknown source")} · '
+                f'{escape_html(str(e.get("pub_date") or "undated")[:16].replace("T", " "))} · '
+                f'match {float(e.get("match_confidence") or 0):.0%}</span></div>',
+                unsafe_allow_html=True)
+            st.caption(f"Why this tone: {e.get('explanation') or '—'}")
+        with st.expander("Test the headline matcher"):
+            headline = st.text_input(
+                "Headline", "SBI Cards profit rises; LIC Housing Finance results")
+            matches = match_stocks(headline, universe)
+            if matches:
+                clean_table([{"symbol": m.symbol, "matched_alias": m.matched_alias,
+                              "confidence": f"{m.confidence:.0%}",
+                              "relevance": f"{m.relevance:.0%}"} for m in matches])
+            else:
+                st.caption("No stock matched that headline.")
+    with tabs[2]:
+        st.write(tech["description"])
+        metric_row([
+            ("Last close", fmt_inr(tech.get("last_close")),
+             fmt_pct(tech.get("change_pct"))),
+            ("SMA 20", fmt_num(tech.get("sma_20")), None),
+            ("SMA 50", fmt_num(tech.get("sma_50")), None),
+            ("EMA 20", fmt_num(tech.get("ema_20")), None),
+            ("RSI (14)", fmt_num(tech.get("rsi_14")), None),
+        ])
+        col1, col2 = st.columns(2, gap="large")
+        with col1:
+            st.markdown("## Momentum and range")
+            clean_table(labelled_rows({
+                k: tech.get(k) for k in
+                ("macd", "macd_signal", "macd_histogram", "period_high",
+                 "period_low", "range_position_pct", "support", "resistance",
+                 "annualised_volatility_pct", "avg_volume", "bars")}))
+        with col2:
+            st.markdown("## Bollinger Bands")
+            bb = tech["bollinger"]
+            metric_row([("Upper", fmt_num(bb.get("upper")), None),
+                        ("Middle", fmt_num(bb.get("middle")), None),
+                        ("Lower", fmt_num(bb.get("lower")), None)])
+            st.markdown("## Returns")
+            clean_table([{"Period": k.upper(), "Return": fmt_pct(v)}
+                         for k, v in tech["returns_pct"].items()])
+            st.caption("“—” means the loaded chart window is too short for "
+                       "that return period.")
+        st.caption("Indicators describe the loaded chart only. They are not "
+                   "buy/sell signals.")
+    with tabs[3]:
+        coverage = providers.fundamentals_coverage(universe_size=len(universe))
+        stat_row([
+            ("Stocks with fundamentals",
+             f"{coverage['stocks_with_fundamentals']:,}", "imported rows", ""),
+            ("Universe coverage",
+             f"{coverage['coverage_pct']}%" if coverage["coverage_pct"] is not None else "—",
+             f"of {len(universe):,} securities", ""),
+            ("Latest as-of", coverage["latest_as_of"] or "—",
+             "source-dated imports only", ""),
+        ])
+        if fund["available"]:
+            if fund["is_demo"]:
+                st.warning("Demo fundamentals — illustrative only, not real ratios.")
+            else:
+                st.caption(fund["note"])
+            clean_table(labelled_rows(fund["fields"]))
+        else:
+            empty_state("Fundamentals not imported for this stock yet",
+                        "StockSense does not invent ratios. Import a lawful "
+                        "CSV with as-of dates and a named source, and the "
+                        "fields below will fill in for covered stocks.")
+            st.write("**Fields that will appear:** " +
+                     ", ".join(fund["planned_fields"]))
+        with st.expander("Import fundamentals CSV"):
+            template = Path("data/templates/fundamentals_template.csv")
+            if template.exists():
+                st.download_button("Download CSV template",
+                                   template.read_bytes(),
+                                   file_name="fundamentals_template.csv",
+                                   mime="text/csv")
+            source_name = st.text_input("Data source name (required for honesty)",
+                                        key="fund_source")
+            upload = st.file_uploader("Fundamentals CSV", type=["csv"],
+                                      key="fund_upload")
+            if upload is not None and st.button("Import fundamentals"):
+                if not source_name.strip():
+                    st.error("Name the data source first — every ratio needs "
+                             "provenance.")
+                else:
+                    report = providers.import_fundamentals_csv_text(
+                        upload.getvalue().decode("utf-8-sig", errors="replace"),
+                        source=source_name.strip())
+                    st.success(f"Imported {report['imported']} rows "
+                               f"({report['skipped']} skipped).")
+                    st.rerun()
+            st.caption("Columns: symbol, as_of_date, market_cap_cr, pe, pb, "
+                       "roe_pct, roce_pct, debt_equity, dividend_yield_pct, "
+                       "revenue_growth_pct, profit_growth_pct, "
+                       "promoter_holding_pct, source. Only import data you "
+                       "have the right to use.")
+    with tabs[4]:
+        st.caption(data["peer"]["basis"] + " " + data["peer"]["note"])
+        if data["peer"]["rows"]:
+            clean_table(data["peer"]["rows"],
+                        ["symbol", "company", "last_close", "return_1m_pct",
+                         "rsi_14", "sentiment_score", "articles"])
+        else:
+            empty_state("No peers available",
+                        "Sector data covers index constituents; this stock "
+                        "may be Unclassified in the loaded universe.")
+    with tabs[5]:
+        icons = {"ok": "✓", "caution": "⚠", "unknown": "—"}
+        html = ['<div class="ss-list">']
+        for check in data["risk"]:
+            html.append(
+                f'<div class="ss-row"><div><span class="sym">'
+                f'{icons.get(check["status"], "•")} '
+                f'{escape_html(check["check"])}</span></div>'
+                f'<div class="co" style="text-align:right;max-width:62%">'
+                f'{escape_html(check["detail"])}</div></div>')
+        html.append("</div>")
+        st.markdown("".join(html), unsafe_allow_html=True)
+        st.caption("A checklist of things to look at — not a verdict.")
+    with tabs[6]:
+        bt = data["backtest"]
+        st.markdown("## SMA crossover backtest")
+        st.caption("Historical simulation on loaded data, with trading costs.")
+        if bt.get("available"):
+            metric_row([
+                ("Strategy", bt["strategy"], None),
+                ("Trades", str(bt["trades"]), None),
+                ("Strategy return", fmt_pct(bt["return_pct"]), None),
+                ("Buy and hold", fmt_pct(bt["buy_and_hold_pct"]), None),
+                ("Max drawdown", fmt_pct(bt["max_drawdown_pct"]), None),
+            ])
+            clean_table(labelled_rows({
+                "cost_pct_per_trade": bt.get("cost_pct_per_trade"),
+                "final_value": bt.get("final_value")}))
+            st.caption(bt["note"])
+        else:
+            empty_state("Backtest unavailable",
+                        bt.get("reason", "Not enough chart history loaded."))
+        st.markdown("## Sentiment versus price")
+        val = data["validation"]
+        if val.get("available"):
+            st.write(f"Measured on {val['samples']} overlapping days "
+                     f"(provider: {val['provider']}).")
+            clean_table([{"Horizon": h, **v} for h, v in val["horizons"].items()])
+            st.caption(val["note"])
+        else:
+            empty_state("Not enough history to validate yet", val["reason"])
+    footer()
+
+
+elif page == "Screener":
+    page_head("Screener",
+              "Free filters, saved screens, custom columns and CSV export. "
+              "No paywall.")
+    rows = features.screener_rows(universe, provider=provider, limit=300)
+    badge({"provider": rows[0]["provider"] if rows else "demo",
+           "is_demo": not rows or rows[0]["provider"] == "demo"})
+    st.caption("Sample: first 300 of the loaded universe for speed; "
+               "full-universe screening needs cached batch data (future scope).")
+    col1, col2, col3 = st.columns(3, gap="large")
+    rsi_max = col1.slider("Max RSI", 0, 100, 100)
+    sent_min = col2.slider("Min sentiment (news stocks only)", 0, 100, 0)
+    min_articles = col3.number_input("Min articles", 0, 100, 0)
+    columns = st.multiselect("Columns", features.SCREENER_COLUMNS,
+                             default=features.SCREENER_COLUMNS,
+                             format_func=pretty_key)
+    filters = {"rsi_14": {"max": rsi_max}, "articles": {"min": int(min_articles)}}
+    if sent_min > 0:
+        filters["sentiment_score"] = {"min": sent_min}
+    result = features.apply_screen(rows, filters)
+    if result:
+        clean_table(result, columns or features.SCREENER_COLUMNS)
+    else:
+        empty_state("No stocks match this screen",
+                    "Loosen the RSI, sentiment or article filters.")
+    st.caption(f"{len(result)} of {len(rows)} sampled stocks.")
+    st.download_button("Export CSV", features.rows_to_csv(result, columns),
+                       file_name="stocksense-screen.csv", mime="text/csv")
+    name = st.text_input("Save this screen as")
+    if st.button("Save screen") and name:
+        features.save_screen(name, filters, columns, user_id=user_id)
+        st.success(f"Saved screen “{name}”")
+    saved = features.list_saved_screens(user_id=user_id)
+    if saved:
+        st.markdown("## Your saved screens")
+        clean_table(saved)
+    else:
+        st.caption("No saved screens yet.")
+    footer()
+
+elif page == "Watchlists":
+    page_head("Watchlists", "Multiple lists, generous and free. "
+                            "Track price, RSI and news tone in one place.")
+    new_name = st.text_input("New watchlist name")
+    if st.button("Create watchlist") and new_name:
+        features.create_watchlist(new_name, user_id=user_id)
+        st.rerun()
+    watchlists = features.list_watchlists(user_id=user_id)
+    if not watchlists:
+        empty_state("No watchlists yet",
+                    "Create one above, then add stocks to track them here.")
+    for wl in watchlists:
+        st.markdown(f"## {escape_html(wl['name'])} "
+                    f'<span class="ss-muted">({wl["items"]} stocks)</span>',
+                    unsafe_allow_html=True)
+        items = features.watchlist_items(wl["id"], universe, provider=provider,
+                                         user_id=user_id)
+        if items:
+            clean_table(items)
+        else:
+            st.caption("Empty watchlist — add your first stock below.")
+        sec = pick_stock(key=f"wl{wl['id']}")
+        if st.button(f"Add {sec.symbol}", key=f"add{wl['id']}"):
+            features.watchlist_add(wl["id"], sec.symbol, user_id=user_id)
+            st.rerun()
+        if items:
+            remove = st.selectbox("Remove", [i["stock_ticker"] for i in items],
+                                  key=f"rm{wl['id']}")
+            if st.button("Remove selected", key=f"rmb{wl['id']}"):
+                features.watchlist_remove(wl["id"], remove, user_id=user_id)
+                st.rerun()
+    footer()
+
+elif page == "Alerts":
+    page_head("Alerts", "In-app price, sentiment, RSI and moving-average "
+                        "alerts on demo or delayed data.")
+    sec = pick_stock(key="alert")
+    kind = st.selectbox("Kind", features.ALERT_KINDS)
+    threshold = st.number_input("Threshold (ignored for MA cross)", value=100.0)
+    if st.button("Create alert"):
+        features.create_alert(sec.symbol, kind, threshold, user_id=user_id)
+        st.rerun()
+    if st.button("Evaluate alerts now"):
+        triggered = features.evaluate_alerts(provider=provider, user_id=user_id)
+        if triggered:
+            for t in triggered:
+                st.warning(t["message"] + f" · provider {t['provider']}")
+        else:
+            st.info("No alerts triggered on current data.")
+    alerts = features.list_alerts(user_id=user_id)
+    if alerts:
+        clean_table(alerts)
+    else:
+        empty_state("No alerts yet",
+                    "Create a price, sentiment, RSI or moving-average alert "
+                    "above. Alerts evaluate in-app on demo/delayed data.")
+    footer()
+
+elif page == "Portfolio":
+    page_head("Portfolio", "Manual portfolio analysis. No demat linking, "
+                           "no trading — just allocation and exposure.")
+    sec = pick_stock(key="pf")
+    qty = st.number_input("Quantity", min_value=0.0, value=10.0)
+    price = st.number_input("Buy price (₹)", min_value=0.0, value=1000.0)
+    if st.button("Add holding"):
+        features.portfolio_add(sec.symbol, qty, price, user_id=user_id)
+        st.rerun()
+    portfolio = features.portfolio_analysis(universe, provider=provider,
+                                            user_id=user_id)
+    stat_row([
+        ("Invested", fmt_inr(portfolio["invested"]), "manual entries", ""),
+        ("Current value", fmt_inr(portfolio["current_value"]),
+         "demo/delayed prices", ""),
+        ("P&L", fmt_inr(portfolio["pnl"]), fmt_pct(portfolio["pnl_pct"]),
+         "ss-pos" if (portfolio["pnl"] or 0) >= 0 else "ss-neg"),
+        ("News tone", fmt_score(portfolio["value_weighted_sentiment"]),
+         "value-weighted", ""),
+    ])
+    if portfolio["sector_exposure_pct"]:
+        st.markdown("## Sector exposure")
+        clean_table([{"Sector": k, "Exposure": fmt_pct(v, signed=False)}
+                     for k, v in portfolio["sector_exposure_pct"].items()])
+    if portfolio["holdings"]:
+        clean_table(portfolio["holdings"])
+    else:
+        empty_state("No holdings yet",
+                    "Add a holding above to see allocation, sector exposure "
+                    "and news-tone exposure. Nothing is linked to a demat "
+                    "account.")
+    st.caption(portfolio["note"])
+    footer()
+
+elif page == "Compare":
+    page_head("Compare", "Normalised performance, rebased to 100 — "
+                         "so share-price level never misleads.")
+    col1, col2 = st.columns(2, gap="large")
+    with col1:
+        sec_a = pick_stock(key="cmp_a", label="First stock")
+    with col2:
+        sec_b = pick_stock(key="cmp_b", label="Second stock")
+    tf = st.radio("Timeframe", list(TIMEFRAMES), index=4, horizontal=True,
+                  key="cmp_tf", label_visibility="collapsed")
+    result = analysis.compare_normalised([sec_a.symbol, sec_b.symbol], universe,
+                                         timeframe=tf, provider=provider)
+    if result["rebased_series"]:
+        try:
+            import plotly.graph_objects as go
+            fig = go.Figure()
+            colours = ["#7FD8BE", "#F2F4F3", "#D9B36A", "#93B8D8"]
+            for i, (sym, series) in enumerate(result["rebased_series"].items()):
+                fig.add_trace(go.Scatter(
+                    y=series, name=sym, mode="lines",
+                    line=dict(color=colours[i % len(colours)], width=2)))
+            fig.update_layout(
+                height=380, margin=dict(l=8, r=8, t=12, b=8),
+                paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                font=dict(color="#9AA3A8", size=11),
+                legend=dict(orientation="h", y=1.12),
+                xaxis=dict(gridcolor="rgba(255,255,255,.04)", zeroline=False),
+                yaxis=dict(gridcolor="rgba(255,255,255,.05)", zeroline=False,
+                           side="right"))
+            st.plotly_chart(fig, use_container_width=True,
+                            config={"displayModeBar": False})
+        except Exception:
+            st.line_chart(result["rebased_series"])
+    clean_table(result["rows"])
+    st.caption(result["note"])
+    footer()
+
+elif page == "Methodology":
+    page_head("Methodology", "How every number is made, and where it stops.")
+    st.markdown(methodology.methodology_text())
+    footer()
+
+elif page == "Admin Status":
+    page_head("Admin status", "Pipeline status and table counts. Hidden "
+                              "from normal users unless admin tools are on.")
+    status = analysis.admin_status(universe)
+    stat_row([
+        ("Universe", f"{status['universe_size']:,}", "securities", ""),
+        ("With sector", f"{status['with_sector']:,}", "index constituents", ""),
+        ("Active alerts", str(status["active_alerts"]), "", ""),
+        ("Demo rows", str(status["demo_rows"]), "labelled seed data", ""),
+        ("Users", str(status["users"]), "local accounts", ""),
+    ])
+    st.caption(f"Universe source: {status['universe_source']}")
+    col1, col2 = st.columns(2, gap="large")
+    with col1:
+        st.markdown("## Table counts")
+        clean_table(labelled_rows(status["counts"]))
+    with col2:
+        st.markdown("## Market calendar")
+        clean_table(labelled_rows(status["calendar"]))
+    st.markdown("## Recent ingestion runs")
+    if status["recent_ingestion_runs"]:
+        clean_table(status["recent_ingestion_runs"],
+                    ["id", "started_at", "finished_at", "status", "fetched",
+                     "published", "duplicates", "error"])
+    else:
+        empty_state("No ingestion runs yet",
+                    "Refresh RSS news or load demo news from the sidebar.")
+    st.caption(status["note"])
+    footer()
+
+elif page == "Events & IPO":
+    page_head("Events and IPO", "Results calendar and IPO information from "
+                                "imported, source-dated rows.")
+    st.markdown("## Events")
+    events = features.list_events()
+    if events:
+        clean_table(events)
+        st.caption("Rows with “Is demo = 1” are illustrative seed data, not "
+                   "real events. Import real rows via CSV templates.")
+    else:
+        empty_state("No events imported",
+                    "Import a lawful events CSV (data/templates/) to fill "
+                    "this calendar.")
+    st.markdown("## IPO information")
+    ipos = features.list_ipos()
+    if ipos:
+        clean_table(ipos)
+        st.caption("Demo IPO rows are labelled. Real IPO data needs a lawful "
+                   "source with verified dates and price band.")
+    else:
+        empty_state("No IPOs imported",
+                    "Import a lawful IPO CSV (data/templates/) to list IPOs.")
+    footer()
