@@ -23,7 +23,7 @@ import streamlit.components.v1 as components
 
 from stocksense import analysis, auth, db, features, methodology, news_pipeline, providers
 from stocksense.config import DISCLAIMER, RSS_FEED_SOURCES
-from stocksense.nse_universe import default_universe, match_stocks
+from stocksense.nse_universe import POPULAR_SYMBOLS, default_universe, match_stocks
 from stocksense.security import escape_html, headline_link
 from stocksense.stock_data import (TIMEFRAMES, is_market_open, ist_now,
                                    provider_from_name, selected_provider_name)
@@ -35,7 +35,7 @@ st.set_page_config(page_title="StockSense", page_icon="◐", layout="wide",
 
 
 @st.cache_resource(show_spinner=False)
-def _bootstrap():
+def _bootstrap(_version=2):  # bump when Universe API changes
     """One-time DB init + universe load per server process (not per rerun),
     so Streamlit Cloud cold start renders Market Home fast."""
     db.init_db()
@@ -43,7 +43,7 @@ def _bootstrap():
     return default_universe()
 
 
-universe = _bootstrap()
+universe = _bootstrap(2)
 
 # ------------------------------------------------------------------ design
 # Quiet expensive: charcoal, off-white, one mint accent, hairline borders.
@@ -686,6 +686,41 @@ def _stock_label(sec):
     return f"{sec.symbol} — {sec.company_name} · {sector}"
 
 
+def _popular_stocks(limit=6):
+    """Popular chips without assuming Universe.popular exists
+    (stale cache_resource objects from older deploys may lack it)."""
+    fn = getattr(universe, "popular", None)
+    if callable(fn):
+        try:
+            return fn(limit)
+        except Exception:
+            pass
+    out = [universe.get(sym) for sym in POPULAR_SYMBOLS]
+    return [x for x in out if x][:limit]
+
+
+def _search_stocks(query, limit=8):
+    fn = getattr(universe, "search", None)
+    if callable(fn):
+        try:
+            return fn(query, limit=limit)
+        except TypeError:
+            pass
+    q = query.strip().lower()
+    hits = [sec for sec in universe.securities
+            if q in sec.symbol.lower() or q in sec.company_name.lower()]
+    hits.sort(key=lambda sec: (sec.symbol.lower() != q, sec.symbol))
+    return hits[:limit]
+
+
+def _open_stock(symbol, navigate=False):
+    """Button callback: runs before widgets are created on rerun, so
+    changing ss_page here is legal (no post-instantiation mutation)."""
+    _remember_stock(symbol)
+    if navigate:
+        st.session_state["ss_page"] = "Stock Analysis"
+
+
 def _remember_stock(symbol):
     recent = [x for x in st.session_state.get("ss_recent_stocks", [])
               if x != symbol]
@@ -712,21 +747,18 @@ def stock_search(key, navigate=False):
         recent = [universe.get(x) for x in
                   st.session_state.get("ss_recent_stocks", [])]
         recent = [x for x in recent if x]
-        chips = recent or universe.popular(6)
+        chips = recent or _popular_stocks(6)
         st.markdown(f'<div class="ss-chiprow">'
                     f'{"Recent" if recent else "Popular"}</div>',
                     unsafe_allow_html=True)
         cols = st.columns(min(3, len(chips)))
         for i, sec in enumerate(chips):
-            if cols[i % len(cols)].button(
-                    sec.symbol, key=f"{key}_chip_{sec.symbol}",
-                    use_container_width=True):
-                _remember_stock(sec.symbol)
-                if navigate:
-                    st.session_state["ss_page"] = "Stock Analysis"
-                st.rerun()
+            cols[i % len(cols)].button(
+                sec.symbol, key=f"{key}_chip_{sec.symbol}",
+                use_container_width=True, on_click=_open_stock,
+                args=(sec.symbol, navigate))
         return
-    results = universe.search(query, limit=8)
+    results = _search_stocks(query, limit=8)
     if not results:
         empty_state(f"No match for “{query}”",
                     "Check spelling, or try a symbol like RELIANCE, TCS, "
@@ -734,24 +766,19 @@ def stock_search(key, navigate=False):
         st.markdown('<div class="ss-chiprow">Popular instead</div>',
                     unsafe_allow_html=True)
         cols = st.columns(3)
-        for i, sec in enumerate(universe.popular(6)):
-            if cols[i % 3].button(sec.symbol, key=f"{key}_pop_{sec.symbol}",
-                                  use_container_width=True):
-                _remember_stock(sec.symbol)
-                if navigate:
-                    st.session_state["ss_page"] = "Stock Analysis"
-                st.rerun()
+        for i, sec in enumerate(_popular_stocks(6)):
+            cols[i % 3].button(sec.symbol, key=f"{key}_pop_{sec.symbol}",
+                               use_container_width=True,
+                               on_click=_open_stock,
+                               args=(sec.symbol, navigate))
         return
     st.markdown(f'<div class="ss-searchhint">{len(results)} result(s) for '
                 f'“{escape_html(query)}” — tap one to open it.</div>',
                 unsafe_allow_html=True)
     for sec in results:
-        if st.button(_stock_label(sec), key=f"{key}_res_{sec.symbol}",
-                     use_container_width=True):
-            _remember_stock(sec.symbol)
-            if navigate:
-                st.session_state["ss_page"] = "Stock Analysis"
-            st.rerun()
+        st.button(_stock_label(sec), key=f"{key}_res_{sec.symbol}",
+                  use_container_width=True, on_click=_open_stock,
+                  args=(sec.symbol, navigate))
 
 
 def pick_stock(key="stock", label="Search any stock", default="RELIANCE"):
