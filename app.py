@@ -240,10 +240,21 @@ hr{border-color:var(--line)!important;margin:2rem 0}
 /* mobile navigation: hidden on desktop, obvious on phones */
 .st-key-ss_mobile_nav{display:none}
 @media(max-width:860px){
-  .block-container{padding-top:4.2rem}
+  /* ONE navigation on phones: in-page menu only, no sidebar at all */
+  [data-testid="stSidebar"],[data-testid="stSidebarCollapsedControl"],
+  [data-testid="stExpandSidebarButton"],[data-testid="stSidebarCollapseButton"]{
+    display:none!important}
+  .block-container{padding:1.2rem 1rem 3rem!important;max-width:100%!important;
+    box-sizing:border-box;overflow-x:hidden}
   .st-key-ss_mobile_nav{display:block;border:1px solid var(--line2);
-    border-radius:16px;background:var(--panel2);
+    border-radius:16px;background:var(--panel2);box-sizing:border-box;
+    width:100%;max-width:100%;overflow:hidden;
     padding:1rem 1rem .6rem;margin-bottom:1.4rem}
+  .st-key-ss_mobile_nav *{box-sizing:border-box;max-width:100%}
+  .st-key-ss_mobile_nav [data-testid="stSelectbox"],
+  .st-key-ss_mobile_nav [data-testid="stSelectbox"]>div,
+  .st-key-ss_mobile_nav [data-baseweb="select"]{width:100%!important;
+    max-width:100%!important;min-width:0!important}
   .ss-mobile-brand{font-size:1.15rem;font-weight:700;letter-spacing:-.03em;
     color:var(--ink)}
   .ss-mobile-brand span{color:var(--mint)}
@@ -251,16 +262,6 @@ hr{border-color:var(--line)!important;margin:2rem 0}
   .st-key-ss_mobile_nav [data-testid="stSelectbox"] label p{
     color:var(--faint);font-size:.7rem;text-transform:uppercase;
     letter-spacing:.14em;font-weight:600}
-  /* collapsed sidebar button: big, branded, easy to tap */
-  [data-testid="stSidebarCollapsedControl"],
-  [data-testid="stExpandSidebarButton"]{
-    display:flex!important;align-items:center;justify-content:center;
-    width:44px;height:44px;top:.7rem!important;left:.7rem!important;
-    background:var(--panel)!important;color:var(--mint)!important;
-    border:1px solid rgba(127,216,190,.45)!important;border-radius:12px!important;
-    box-shadow:0 4px 18px rgba(0,0,0,.45);z-index:1000001!important}
-  [data-testid="stSidebarCollapsedControl"] svg,
-  [data-testid="stExpandSidebarButton"] svg{width:22px;height:22px}
 }
 </style>
 """
@@ -472,6 +473,18 @@ def footer():
 
 
 # ------------------------------------------------------------------ sidebar
+def _admin_enabled():
+    """Admin tools are private: only with STOCKSENSE_ADMIN=1 locally or
+    admin=true in Streamlit secrets. Never shown to public visitors."""
+    if os.environ.get("STOCKSENSE_ADMIN") == "1":
+        return True
+    try:
+        return bool(st.secrets.get("admin", False))
+    except Exception:
+        return False
+
+
+ADMIN_ENABLED = _admin_enabled()
 PAGES = ["Market Home", "Stock Analysis", "Compare", "Screener",
          "Watchlists", "Alerts", "Portfolio", "Events & IPO", "Methodology"]
 PROVIDER_CHOICES = ["Demo prices", "Delayed (Yahoo Finance)"]
@@ -501,13 +514,87 @@ def _sync_provider_from_mobile():
     st.session_state["ss_provider"] = st.session_state["ss_provider_mobile"]
 
 
+def _render_news_account(prefix):
+    st.markdown("### News")
+    last = news_pipeline.last_run()
+    if last:
+        st.caption(f"Last refresh: {last['status']} · fetched "
+                   f"{last['fetched']} · published {last['published']} · "
+                   f"duplicates {last['duplicates']}")
+        if last["error"]:
+            st.caption(last["error"])
+    else:
+        st.caption("No news refresh yet. Headlines appear as evidence in "
+                   "the News Analysis tab after a refresh.")
+    if st.button("Refresh real RSS news", use_container_width=True, key=f"{prefix}_rss"):
+        with st.spinner("Fetching public RSS feeds… a failed feed keeps "
+                        "the last good headlines."):
+            report = news_pipeline.run_ingestion(
+                news_pipeline.RSSFetcher(), universe)
+        if report["status"] == "ok":
+            st.success(f"Published {report['published']} new headline "
+                       f"matches ({report['duplicates']} duplicates skipped, "
+                       f"{report['fetched']} articles fetched).")
+        else:
+            st.error("Refresh did not publish anything — previous headlines "
+                     f"were kept. {report['error']}")
+        for fr in report.get("feed_results", []):
+            st.caption(("✓ " if fr["ok"] else "⚠ ") +
+                       f"{fr['name']}: {fr['articles']} articles" +
+                       (f" — {fr['error']}" if fr["error"] else ""))
+        st.rerun()
+    if st.button("Load demo news (labelled)", use_container_width=True, key=f"{prefix}_demo_news"):
+        report = news_pipeline.run_ingestion(
+            news_pipeline.FixtureFetcher(news_pipeline.DEMO_ARTICLES), universe)
+        st.success(f"Demo news loaded: {report['published']} headline matches.")
+        st.rerun()
+    with st.expander("RSS sources"):
+        for feed in RSS_FEED_SOURCES:
+            st.caption(f"• {feed['name']}")
+        st.caption("Headlines link out to the publisher. StockSense stores "
+                   "headline, source and time as evidence — not article bodies.")
+
+    st.markdown("### Account")
+    user = st.session_state.get("user")
+    if user:
+        st.caption(f"Logged in as {user['username']} — your watchlists, "
+                   "alerts, portfolio and saved screens are private to "
+                   "this account.")
+        if st.button("Log out", use_container_width=True, key=f"{prefix}_logout"):
+            st.session_state.pop("user", None)
+            st.rerun()
+    else:
+        st.caption("Guest mode (local). Create an account to isolate your data.")
+        uname = st.text_input("Username", key=f"{prefix}_auth_user")
+        passwd = st.text_input("Password", type="password", key=f"{prefix}_auth_pass")
+        c1, c2 = st.columns(2)
+        if c1.button("Log in", key=f"{prefix}_login"):
+            found = auth.authenticate(uname, passwd)
+            if found:
+                st.session_state["user"] = found
+                st.rerun()
+            else:
+                st.error("Invalid username or password.")
+        if c2.button("Register", key=f"{prefix}_register"):
+            try:
+                st.session_state["user"] = auth.register(uname, passwd)
+                st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
+    return st.session_state.get("user", {}).get("id", auth.GUEST_USER_ID)
+    st.caption("Local accounts with user isolation. Public deployment still "
+               "needs HTTPS, rate limiting and licensed data.")
+
+
 with st.sidebar:
     st.markdown('<div class="ss-brand">Stock<span>Sense</span></div>'
                 '<div class="ss-brandsub">Indian stock analysis · Free</div>',
                 unsafe_allow_html=True)
-    show_admin = st.checkbox(
-        "Show admin tools", value=os.environ.get("STOCKSENSE_ADMIN") == "1",
-        help="Pipeline status and table counts. Hidden from normal users.")
+    show_admin = False
+    if ADMIN_ENABLED:
+        show_admin = st.checkbox(
+            "Show admin tools", value=True,
+            help="Pipeline status and table counts. Admin only.")
     pages = list(PAGES)
     if show_admin:
         pages.append("Admin Status")
@@ -536,76 +623,7 @@ with st.sidebar:
         st.caption("Delayed Yahoo Finance prices. Prototype only, not "
                    "licensed for public redistribution.")
 
-    st.markdown("### News")
-    last = news_pipeline.last_run()
-    if last:
-        st.caption(f"Last refresh: {last['status']} · fetched "
-                   f"{last['fetched']} · published {last['published']} · "
-                   f"duplicates {last['duplicates']}")
-        if last["error"]:
-            st.caption(last["error"])
-    else:
-        st.caption("No news refresh yet. Headlines appear as evidence in "
-                   "the News Analysis tab after a refresh.")
-    if st.button("Refresh real RSS news", use_container_width=True):
-        with st.spinner("Fetching public RSS feeds… a failed feed keeps "
-                        "the last good headlines."):
-            report = news_pipeline.run_ingestion(
-                news_pipeline.RSSFetcher(), universe)
-        if report["status"] == "ok":
-            st.success(f"Published {report['published']} new headline "
-                       f"matches ({report['duplicates']} duplicates skipped, "
-                       f"{report['fetched']} articles fetched).")
-        else:
-            st.error("Refresh did not publish anything — previous headlines "
-                     f"were kept. {report['error']}")
-        for fr in report.get("feed_results", []):
-            st.caption(("✓ " if fr["ok"] else "⚠ ") +
-                       f"{fr['name']}: {fr['articles']} articles" +
-                       (f" — {fr['error']}" if fr["error"] else ""))
-        st.rerun()
-    if st.button("Load demo news (labelled)", use_container_width=True):
-        report = news_pipeline.run_ingestion(
-            news_pipeline.FixtureFetcher(news_pipeline.DEMO_ARTICLES), universe)
-        st.success(f"Demo news loaded: {report['published']} headline matches.")
-        st.rerun()
-    with st.expander("RSS sources"):
-        for feed in RSS_FEED_SOURCES:
-            st.caption(f"• {feed['name']}")
-        st.caption("Headlines link out to the publisher. StockSense stores "
-                   "headline, source and time as evidence — not article bodies.")
-
-    st.markdown("### Account")
-    user = st.session_state.get("user")
-    if user:
-        st.caption(f"Logged in as {user['username']} — your watchlists, "
-                   "alerts, portfolio and saved screens are private to "
-                   "this account.")
-        if st.button("Log out", use_container_width=True):
-            st.session_state.pop("user", None)
-            st.rerun()
-    else:
-        st.caption("Guest mode (local). Create an account to isolate your data.")
-        uname = st.text_input("Username", key="auth_user")
-        passwd = st.text_input("Password", type="password", key="auth_pass")
-        c1, c2 = st.columns(2)
-        if c1.button("Log in"):
-            found = auth.authenticate(uname, passwd)
-            if found:
-                st.session_state["user"] = found
-                st.rerun()
-            else:
-                st.error("Invalid username or password.")
-        if c2.button("Register"):
-            try:
-                st.session_state["user"] = auth.register(uname, passwd)
-                st.rerun()
-            except ValueError as exc:
-                st.error(str(exc))
-    user_id = st.session_state.get("user", {}).get("id", auth.GUEST_USER_ID)
-    st.caption("Local accounts with user isolation. Public deployment still "
-               "needs HTTPS, rate limiting and licensed data.")
-
+    user_id = _render_news_account("sidebar")
 
 # ------------------------------------------------------- mobile navigation
 # Streamlit collapses the sidebar on phones, so give phone users an obvious
@@ -614,8 +632,7 @@ with st.sidebar:
 with st.container(key="ss_mobile_nav"):
     st.markdown('<div class="ss-mobile-brand">Stock<span>Sense</span></div>'
                 '<div class="ss-mobile-hint">Indian stock analysis · Free. '
-                'Use the menu below, or tap the mint &raquo; button at the '
-                'top-left for account and news refresh.</div>',
+                'Use the menu below.</div>',
                 unsafe_allow_html=True)
     if st.session_state["ss_page_mobile"] not in pages:
         st.session_state["ss_page_mobile"] = st.session_state["ss_page"]
@@ -630,7 +647,11 @@ with st.container(key="ss_mobile_nav"):
                       "real-time.")
         st.caption("Demo prices are synthetic and labelled. Delayed prices "
                    "are Yahoo Finance, prototype-only.")
+    with st.expander("News & account"):
+        _render_news_account("mobile")
 page = st.session_state["ss_page"]
+if page == "Admin Status" and not ADMIN_ENABLED:
+    page = "Market Home"
 
 
 def pick_stock(key="stock", label="Search any stock"):
@@ -677,7 +698,7 @@ if page == "Market Home":
                    "universe.")
         st.markdown("## Most in the news")
         sentiment_list(home["most_news"], "No news evidence yet",
-                       "Refresh RSS news from the sidebar — stocks with the "
+                       "Refresh RSS news from News — stocks with the "
                        "most matched headlines will appear here.")
     with col2:
         st.markdown("## Top losers")
@@ -796,7 +817,7 @@ elif page == "Stock Analysis":
         st.markdown("## Headline evidence")
         if not data["news"]["evidence"]:
             empty_state("No matched headlines yet",
-                        "Refresh real RSS news from the sidebar, or load the "
+                        "Refresh real RSS news from News, or load the "
                         "labelled demo news. A score of 50 with zero articles "
                         "means “no evidence”, not neutral coverage.")
         for e in data["news"]["evidence"]:
@@ -1130,7 +1151,7 @@ elif page == "Methodology":
     st.markdown(methodology.methodology_text())
     footer()
 
-elif page == "Admin Status":
+elif page == "Admin Status" and ADMIN_ENABLED:
     page_head("Admin status", "Pipeline status and table counts. Hidden "
                               "from normal users unless admin tools are on.")
     status = analysis.admin_status(universe)
@@ -1156,7 +1177,7 @@ elif page == "Admin Status":
                      "published", "duplicates", "error"])
     else:
         empty_state("No ingestion runs yet",
-                    "Refresh RSS news or load demo news from the sidebar.")
+                    "Refresh RSS news or load demo news from News.")
     st.caption(status["note"])
     footer()
 
