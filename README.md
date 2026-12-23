@@ -1,119 +1,166 @@
-# StockSense (rebuild) — Phases 1–4 + minimalist premium UI
+<div align="center">
 
-Pure Indian stock **analysis** platform. Not a trading platform, no demat
-linking, no buy/sell advice. Core analysis is free and ad-free — no premium
-code/paywall anywhere.
+# StockSense
 
-## Architecture
-```
-app.py                    Streamlit UI: Market Home, Stock Analysis (7 tabs),
-                          Compare (normalised), Screener, Watchlists, Alerts,
-                          Portfolio, Events & IPO, Methodology, Admin Status,
-                          local login/register
-stocksense/
-  nse_universe.py         Security master (NSE CSV -> 187 fallback), aliases,
-                          search, word-boundary entity matching w/ confidence
-  db.py                   SQLite schema + migrations, summary helpers
-  stock_data.py           IST market hours, get_chart_data() 1D-5Y, provider
-                          abstraction (demo default, delayed yfinance optional)
-  sentiment.py            Transparent lexicon tone scorer + evidence aggregation
-                          (confidence, explanation, spike detection)
-  news_pipeline.py        Safe ingestion: fetch abstraction -> staging ->
-                          dedupe -> atomic publish; last-known-good preserved
-  technicals.py           SMA/EMA/RSI/MACD/Bollinger/returns/support-resistance,
-                          SMA-crossover backtest with costs + drawdown
-  analysis.py             Stock page assembly, scorecards, risk checklist,
-                          peers, market home, sentiment-vs-price validation
-  features.py             Screener/saved screens/CSV, watchlists, alerts,
-                          manual portfolio, events/IPO, PDF snapshot (stdlib)
-  security.py             HTML escaping + safe URLs for RSS/user/AI text
-  config.py               Feeds/settings/disclaimer (no secrets, no premium code)
-  auth.py                 Local accounts (PBKDF2) + user_id isolation
-  providers.py            Fundamentals/events/IPO CSV import providers
-  market_calendar.py      Holiday calendar structure (CSV-imported)
-  methodology.py          Methodology/limitations content (also docs/)
-data/
-  nse_equity.csv / EQUITY_L.csv
-                          Official NSE equity list (2,657 securities, 22 Dec 2026;
-                          identical copies, loader prefers nse_equity.csv)
-  nifty500/50_constituents.csv  Sector + index enrichment
-  fallback_universe.json  187-ticker fallback if CSV removed
-  templates/              CSV import templates
-scripts/                  fetch_nse_universe.py, seed_demo.py,
-                          run_scheduled.py (cron), import_data.py
-docs/                     Architecture, report, presentation, viva Q&A,
-                          competitor positioning, methodology
-tests/                    test_phase1/2/3/4.py — stdlib unittest, offline
-BUILD_ORDER.md            Phase status + remaining gaps
-```
+**Understand Indian stocks before you decide.**
 
-## What's real vs demo (read this before demoing)
-- **Real logic:** matching, ingestion safety, sentiment aggregation/confidence,
-  technical indicators, screener/watchlists/alerts/portfolio/scorecards/PDF.
-- **Demo prices by default:** chart prices are synthetic and badged
-  "Demo prices" in the UI. Switch the sidebar **Price data** control to
-  "Delayed (Yahoo Finance)" (or set `STOCKSENSE_PROVIDER=yfinance`) for
-  delayed Yahoo prices via yfinance — cached, timeout-guarded, badged
-  "Delayed · Yahoo Finance", with automatic fallback to labelled demo
-  prices if the provider fails. Delayed/prototype only, not real-time and
-  not licensed for public redistribution.
-- **News:** empty until you load demo fixtures (labelled) or click
-  **Refresh real RSS news** in the sidebar (public Economic Times /
-  Moneycontrol / Mint feeds; headline + source + time + link stored as
-  evidence, article bodies not republished). Failed/empty fetches never
-  wipe published evidence (last-known-good preserved).
-- **Fundamentals:** clean "not imported yet" state with coverage metrics
-  until a lawful CSV is imported — in the Fundamental Analysis tab
-  (template download + upload + source name) or via
-  `scripts/import_data.py fundamentals …`. Never fabricated; no free
-  lawful bulk fundamentals source is wired in.
-- **Events/IPO:** seed rows labelled `is_demo=1`; import real rows via CSV.
-- **Universe:** full official NSE equity list loaded (2,657 securities:
-  EQ 2,457 / BE 167 / BZ 33), retrieved 2026-12-22 from
-  https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv
-  (`data/EQUITY_L.csv`, identical copy at `data/nse_equity.csv`).
-  Refresh by replacing the CSV (or `python scripts/fetch_nse_universe.py`).
-  BSE and SME listings are **not** included. The NSE file has no sector
-  column; sector enrichment covers only ~497 index constituents, the rest
-  are Unclassified. Check NSE terms/redistribution rights before any
-  public or commercial deployment.
-- **Accounts:** local register/login with user_id isolation for watchlists,
-  alerts, portfolio and saved screens. Public deployment still needs HTTPS,
-  rate limiting, managed sessions and licensed data.
+Free, ad-free stock analysis for NSE-listed companies — charts, news
+sentiment with evidence, technicals, fundamentals, screener, watchlists
+and more. Analysis only: no trading, no demat linking, no buy/sell advice.
 
-## Design
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-stocksense--juned.streamlit.app-7FD8BE?style=for-the-badge)](https://stocksense-juned.streamlit.app/)
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![Streamlit](https://img.shields.io/badge/Streamlit-1.40-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)](https://streamlit.io/)
+[![Tests](https://img.shields.io/badge/Tests-49%20passing-7FD8BE?style=flat-square)](#testing)
+[![Status](https://img.shields.io/badge/Status-College%20final%20project%20in%20progress-D9B36A?style=flat-square)](#roadmap)
 
-Minimalist premium: dark charcoal, off-white text, one mint accent, thin
-borders, generous space. Minimal outside, powerful inside — calm Market
-Home hero, clean stock header with one chart and three key stats, full
-depth inside the analysis tabs, sector heatmap as muted tiles. Theme is
-pinned in `.streamlit/config.toml`; Plotly powers the chart (with an
-automatic Streamlit line-chart fallback if Plotly is unavailable).
+**[Open the live demo →](https://stocksense-juned.streamlit.app/)**
 
-## Run / test
+</div>
 
-Windows (PowerShell). Run these **one by one**, waiting for each to finish:
-```powershell
-cd stocksense-rebuild
+---
+
+## What is StockSense?
+
+StockSense is a purely Indian stock-**analysis** website covering
+**2,657 NSE securities**. Every stock gets its own page with a chart and
+separate analysis sections — news, technicals, fundamentals, peers and
+risk flags — so you can understand a company calmly before making your
+own decision elsewhere.
+
+The idea is simple: features that rival platforms lock behind premium
+plans should be free where that is lawful and realistic, every number
+should explain itself, and every score should show its evidence.
+
+> **Not a trading platform.** StockSense does not execute trades, link
+> demat accounts, or give buy/sell/hold recommendations or price targets.
+
+## Features
+
+- **Market Home** — index snapshot, top gainers/losers, most-in-the-news,
+  news-tone leaders and sector view
+- **Stock Analysis** — one page per stock with chart (1D–5Y) and tabs for
+  overview, news sentiment, technicals, fundamentals, peers, risk
+  checklist and validation
+- **News sentiment with evidence** — headlines from public RSS feeds
+  (Economic Times, Moneycontrol, Mint) matched to companies with
+  word-boundary entity matching; every score links back to the headlines
+  behind it, with confidence and explanation
+- **Technical analysis** — SMA/EMA, RSI, MACD, Bollinger Bands, returns,
+  support/resistance, and an SMA-crossover backtest with costs and
+  drawdown
+- **Fundamentals** — clean import-based module (CSV template + upload
+  with source name); numbers are never fabricated, and an honest
+  "not imported yet" state is shown until a lawful source is loaded
+- **Compare** — normalised multi-stock comparison
+- **Screener** — filters, saved screens, custom columns, CSV export
+- **Watchlists, Alerts, Portfolio** — multiple watchlists, price /
+  sentiment / technical alerts, manual portfolio analysis
+- **Events & IPO** — results/events calendar and IPO information pages
+  (seed rows are labelled demo until real data is imported)
+- **Methodology** — how scores are computed, data sources and
+  limitations, stated plainly
+- **Local accounts** — register/login with per-user data isolation
+  (PBKDF2-hashed passwords, no plaintext)
+- **Mobile-friendly** — sidebar navigation with auto-close on phones
+
+## Honest data labels
+
+StockSense never pretends demo data is real:
+
+| Data | Status |
+|---|---|
+| Stock universe | Official NSE equity list — 2,657 securities (EQ 2,457 / BE 167 / BZ 33), retrieved 22 Dec 2026. BSE/SME not included; sector data covers ~497 index constituents, the rest are Unclassified |
+| Chart prices | **Demo prices by default**, clearly badged in the UI. An optional delayed Yahoo Finance provider is available for local prototype use — delayed, not real-time, not licensed for public redistribution, with automatic fallback to labelled demo prices |
+| News | Empty until demo fixtures are loaded (labelled) or real RSS feeds are refreshed; headline, source, time and link stored as evidence — article bodies are not republished |
+| Fundamentals / Events / IPO | Import-only via CSV with source attribution; seed/demo rows are labelled. No fabricated numbers |
+| Sentiment validation | Needs at least 10 days of real news ingestion before accuracy claims are made |
+
+## Tech stack
+
+- **Python 3.12**
+- **Streamlit** — UI (minimalist premium dark theme, pinned in
+  `.streamlit/config.toml`)
+- **Plotly** — charts, with automatic Streamlit line-chart fallback
+- **SQLite** — local storage for users, watchlists, alerts, portfolio,
+  news evidence and sentiment history
+- Standard library for analysis logic — matching, sentiment, technicals
+  and tests need no heavy dependencies
+
+## Run locally
+
+```bash
+git clone https://github.com/junedasari3778-hash/StockSense.git
+cd StockSense
 python -m pip install -r requirements.txt
 python scripts/seed_demo.py
 python -m streamlit run app.py
 ```
-Then in the sidebar: switch **Price data** to "Delayed (Yahoo Finance)"
-for delayed prices, and click **Refresh real RSS news** for real headlines.
-Use `python -m` before `pip`/`streamlit` on Windows so the commands are
-found even when the Scripts folder is not on PATH.
 
-Price provider: sidebar **Price data** toggle, or before launching:
-```powershell
-$env:STOCKSENSE_PROVIDER = "yfinance"   # delayed Yahoo prices (prototype)
-python -m streamlit run app.py
+Then open the local URL Streamlit prints. In the sidebar you can refresh
+real RSS news. For delayed prototype prices locally, install `yfinance`
+and switch **Price data** to "Delayed (Yahoo Finance)" (or set
+`STOCKSENSE_PROVIDER=yfinance`).
+
+Admin tools are hidden by default; enable locally with
+`STOCKSENSE_ADMIN=1`.
+
+## Project structure
+
 ```
-Admin tools (pipeline status/table counts) are hidden by default: tick
-**Show admin tools** in the sidebar or set `STOCKSENSE_ADMIN=1`.
+app.py                  Streamlit UI: Market Home, Stock Analysis,
+                        Compare, Screener, Watchlists, Alerts, Portfolio,
+                        Events & IPO, Methodology
+stocksense/
+  nse_universe.py       Security master, search, entity matching
+  stock_data.py         IST market hours, chart data, price providers
+  sentiment.py          Transparent tone scorer + evidence aggregation
+  news_pipeline.py      Safe RSS ingestion (dedupe, last-known-good)
+  technicals.py         Indicators + backtest
+  analysis.py           Scorecards, risk checklist, peers, validation
+  features.py           Screener, watchlists, alerts, portfolio, PDF
+  auth.py               Local accounts (PBKDF2) + user isolation
+  db.py                 SQLite schema + migrations
+  providers.py          Fundamentals/events/IPO CSV import
+  security.py           HTML escaping + safe URLs
+data/                   NSE equity list, constituents, CSV templates
+scripts/                Seed demo, fetch universe, scheduled runner, import
+docs/                   Architecture, methodology, report, viva Q&A
+tests/                  Offline unit tests (stdlib unittest)
+```
+
+## Testing
 
 ```bash
-python -m unittest discover -s tests -v   # 49 tests, offline
-python scripts/run_scheduled.py --demo    # cron runner smoke check
+python -m unittest discover -s tests -v
 ```
-Original prototype is untouched in `../stocksense-original/`.
+
+49 offline tests covering matching, sentiment, technicals, ingestion
+safety, features and auth.
+
+## Roadmap
+
+- [ ] Lawful fundamentals data source / import pipeline
+- [ ] Simple-English learning explanations for every metric
+- [ ] Daily real RSS sentiment history + validation report (≥10 days)
+- [ ] Screener and workspace improvements
+- [ ] Final college report, presentation and viva preparation
+- [ ] Licensed market-data provider before any real-time claims
+
+## Disclaimer
+
+StockSense is an educational analysis tool and a college final project
+in progress. It is **not** investment advice, not a research analyst
+service, and not a trading platform. Demo and delayed data are labelled
+as such and must not be used for trading decisions. Always do your own
+research and consult a SEBI-registered investment adviser before
+investing. Market data and news belong to their respective owners;
+check source terms before redistribution.
+
+## Author
+
+Built by **Juned** — IT engineering student, building StockSense as a
+college final project.
+
+- GitHub: [@junedasari3778-hash](https://github.com/junedasari3778-hash)
+- Live demo: https://stocksense-juned.streamlit.app/
