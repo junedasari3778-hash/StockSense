@@ -24,8 +24,8 @@ import streamlit.components.v1 as components
 from stocksense import (analysis, auth, db, features, methodology,
                         news_pipeline, providers)
 from stocksense.config import DISCLAIMER, RSS_FEED_SOURCES
-from stocksense.nse_universe import (HAND_ALIASES, POPULAR_SYMBOLS,
-                                     default_universe, match_stocks)
+from stocksense.nse_universe import (POPULAR_SYMBOLS, default_universe,
+                                     match_stocks)
 from stocksense.security import escape_html, headline_link
 from stocksense.stock_data import (TIMEFRAMES, is_market_open, ist_now,
                                    provider_from_name, selected_provider_name)
@@ -1036,43 +1036,6 @@ def _remember_stock(symbol):
     st.session_state["ss_selected_symbol"] = symbol
 
 
-@st.cache_resource(show_spinner=False)
-def _live_search_options(_version=2):
-    """(symbols, labels) for the native live dropdown.
-
-    Popular stocks first, then the rest A-Z. Labels carry hand-alias
-    keywords (zomato, sbi, bob...) so Streamlit's type-to-filter --
-    which matches label text on every keystroke, j -> ji -> jio, no
-    Enter -- finds common names too. Native widget = no custom
-    component iframe, so it cannot silently fail to load on
-    Streamlit Cloud / iPhone (the bug Juned hit: typing, nothing).
-    """
-    popular = [x for x in POPULAR_SYMBOLS if universe.get(x)]
-    rest = sorted((sec.symbol for sec in universe.securities
-                   if sec.symbol not in popular))
-    symbols = popular + rest
-    labels = {}
-    for sym in symbols:
-        sec = universe.get(sym)
-        label = _stock_label(sec)
-        aliases = sorted(
-            (a for a in HAND_ALIASES.get(sym, ())
-             if a.lower() not in label.lower()), key=len)
-        if aliases:
-            label += " \u00b7 also: " + ", ".join(aliases[:4])
-        labels[sym] = label
-    return symbols, labels
-
-
-def _live_pick(key, navigate=False):
-    """Selectbox callback: open the tapped stock, clear the box."""
-    symbol = st.session_state.get(key)
-    if not symbol:
-        return
-    st.session_state[key] = None
-    _open_stock(symbol, navigate)
-
-
 def _search_chips(key, navigate=False):
     recent = [universe.get(x) for x in
               st.session_state.get("ss_recent_stocks", [])]
@@ -1092,25 +1055,41 @@ def _search_chips(key, navigate=False):
 
 
 def stock_search(key, navigate=False):
-    """Live search for all 2,657 stocks: suggestions filter on every
-    keystroke (j, then ji, then jio), no Enter press, tap to open.
+    """Stable classic search for all 2,657 stocks.
 
-    Uses Streamlit's native searchable selectbox instead of a custom
-    component iframe: the iframe version could fail to load / stay
-    clipped on Streamlit Cloud phones, leaving Juned typing into a
-    box with nothing coming. One box only -- no classic duplicate.
+    Type a symbol, company or common alias (SBI, zomato, jio) and press
+    Enter; ranked results appear as tap-to-open rows. Live type-ahead
+    suggestions were tried on 2026-12-24 and parked for the future by
+    Juned -- Streamlit's text input only submits on Enter, and that
+    honest, reliable behaviour is what ships for now.
     """
     st.session_state.setdefault("ss_selected_symbol", "RELIANCE")
-    symbols, labels = _live_search_options()
-    st.selectbox(
-        "Search any stock", symbols, index=None,
-        key=f"{key}_live", format_func=lambda sym: labels[sym],
+    query = st.text_input(
+        "Search any stock", key=f"{key}_query",
         placeholder=(f"Search {len(universe):,} stocks \u2014 "
-                     "type jio, SBI, HDFC Bank\u2026"),
+                     "type SBI, HDFC Bank, zomato, then press Enter"),
         label_visibility="collapsed",
-        help="Suggestions appear while you type. Tap one to open it.",
-        on_change=_live_pick, args=(f"{key}_live", navigate))
-    _search_chips(key, navigate)
+        help="Type a symbol, company or common name, then press Enter.")
+    if query and query.strip():
+        _skel = show_skeleton("search")
+        results = _search_stocks(query.strip(), limit=8)
+        _skel.empty()
+        if results:
+            st.caption(f'{len(results)} result(s) for "{query.strip()}" '
+                       "\u2014 tap one to open it.")
+            for sec in results:
+                st.button(_stock_label(sec),
+                          key=f"{key}_result_{sec.symbol}",
+                          use_container_width=True,
+                          on_click=_open_stock,
+                          args=(sec.symbol, navigate))
+        else:
+            st.info(f'No matches for "{query.strip()}". Try a symbol or '
+                    "common name like SBI, HDFC Bank, Tata Motors or "
+                    "zomato.")
+            _search_chips(key, navigate)
+    else:
+        _search_chips(key, navigate)
 
 
 def pick_stock(key="stock", label="Search any stock", default="RELIANCE"):

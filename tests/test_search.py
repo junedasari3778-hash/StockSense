@@ -166,3 +166,16 @@ class SearchCrashRegressions(unittest.TestCase):
         # exactly 3 assignments, all pre-radio or in a button callback:
         # pending live-search navigation, pre-radio guard, _open_stock
         self.assertEqual(src.count('st.session_state["ss_page"] ='), 3)
+
+
+class ClassicEnterSearchWiring(unittest.TestCase):
+    """Live type-ahead parked 2026-12-24 (Juned): stable Enter search."""
+    def test_classic_enter_search_no_live_dropdown(self):
+        src = open("app.py").read()
+        self.assertIn("st.text_input(", src)
+        self.assertIn("then press Enter", src)
+        self.assertIn("_search_stocks(query.strip()", src)
+        self.assertNotIn("_live_search_options", src)
+        self.assertNotIn("_live_pick", src)
+        self.assertNotIn("declare_component", src)
+
