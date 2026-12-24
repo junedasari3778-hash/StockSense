@@ -163,5 +163,6 @@ class SearchCrashRegressions(unittest.TestCase):
         self.assertIn("on_click=_open_stock", src)
     def test_ss_page_only_in_callback_or_pre_widget(self):
         src = open("app.py").read()
-        # exactly 2 assignments: pre-radio guard + button callback
-        self.assertEqual(src.count('st.session_state["ss_page"] ='), 2)
+        # exactly 3 assignments, all pre-radio or in a button callback:
+        # pending live-search navigation, pre-radio guard, _open_stock
+        self.assertEqual(src.count('st.session_state["ss_page"] ='), 3)

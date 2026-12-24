@@ -21,7 +21,8 @@ from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
 
-from stocksense import analysis, auth, db, features, methodology, news_pipeline, providers
+from stocksense import (analysis, auth, db, features, live_search,
+                        methodology, news_pipeline, providers)
 from stocksense.config import DISCLAIMER, RSS_FEED_SOURCES
 from stocksense.nse_universe import POPULAR_SYMBOLS, default_universe, match_stocks
 from stocksense.security import escape_html, headline_link
@@ -789,6 +790,11 @@ PAGES = ["Market Home", "Stock Analysis", "Compare", "Screener",
          "Watchlists", "Alerts", "Portfolio", "Events & IPO", "Methodology"]
 PROVIDER_CHOICES = ["Demo prices", "Delayed (Yahoo Finance)"]
 st.session_state.setdefault("ss_page", "Market Home")
+# Live-search tap on Market Home asks to open Stock Analysis; the page
+# switch must happen here, before the sidebar radio widget exists.
+_pending_page = st.session_state.pop("ss_pending_page", None)
+if _pending_page:
+    st.session_state["ss_page"] = _pending_page
 st.session_state.setdefault(
     "ss_provider",
     "Delayed (Yahoo Finance)" if selected_provider_name() == "yfinance"
@@ -1029,59 +1035,106 @@ def _remember_stock(symbol):
     st.session_state["ss_selected_symbol"] = symbol
 
 
-def stock_search(key, navigate=False):
-    """One advanced search for all 2,657 stocks.
+@st.cache_resource(show_spinner=False)
+def _live_search_rows(_version=1):
+    """Compact rows for the live-search component (built once)."""
+    return live_search.live_search_payload(universe)
 
-    Type symbol, company or common name (SBI, HDFC Bank, tata mot);
-    typo-tolerant ranked results appear as big tap-friendly rows.
-    Streamlit note: text input commits on Enter/blur, then results
-    render instantly from the in-memory universe.
-    """
-    st.session_state.setdefault("ss_selected_symbol", "RELIANCE")
+
+try:
+    _live_search_component = components.declare_component(
+        "stocksense_live_search",
+        path=str(live_search.COMPONENT_DIR))
+except Exception:
+    _live_search_component = None
+
+
+def _classic_stock_search(key, navigate=False):
+    """Original Enter-to-search box. Kept as the fallback if the live
+    component cannot load, so search never fully breaks."""
     query = st.text_input(
-        "Search any stock", key=key, placeholder="Search 2,657 stocks — try SBI, HDFC Bank, tata mot…",
+        "Search any stock", key=key,
+        placeholder="Search 2,657 stocks — try SBI, HDFC Bank, tata mot…",
         label_visibility="collapsed",
         help="Search by symbol, company name or common name. "
              "Spelling mistakes are OK.")
     query = (query or "").strip()
     if not query:
-        recent = [universe.get(x) for x in
-                  st.session_state.get("ss_recent_stocks", [])]
-        recent = [x for x in recent if x]
-        chips = recent or _popular_stocks(6)
-        st.markdown(f'<div class="ss-chiprow">'
-                    f'{"Recent" if recent else "Popular"}</div>',
-                    unsafe_allow_html=True)
-        cols = st.columns(min(3, len(chips)))
-        for i, sec in enumerate(chips):
-            cols[i % len(cols)].button(
-                sec.symbol, key=f"{key}_chip_{sec.symbol}",
-                use_container_width=True, on_click=_open_stock,
-                args=(sec.symbol, navigate))
         return
     _skel = show_skeleton("search")
     results = _search_stocks(query, limit=8)
     _skel.empty()
     if not results:
-        empty_state(f"No match for “{query}”",
+        empty_state(f"No match for \u201c{query}\u201d",
                     "Check spelling, or try a symbol like RELIANCE, TCS, "
-                    "SBIN — or part of a company name like “tata” or “hdfc”.")
-        st.markdown('<div class="ss-chiprow">Popular instead</div>',
-                    unsafe_allow_html=True)
-        cols = st.columns(3)
-        for i, sec in enumerate(_popular_stocks(6)):
-            cols[i % 3].button(sec.symbol, key=f"{key}_pop_{sec.symbol}",
-                               use_container_width=True,
-                               on_click=_open_stock,
-                               args=(sec.symbol, navigate))
+                    "SBIN — or part of a company name like \u201ctata\u201d "
+                    "or \u201chdfc\u201d.")
         return
     st.markdown(f'<div class="ss-searchhint">{len(results)} result(s) for '
-                f'“{escape_html(query)}” — tap one to open it.</div>',
+                f'\u201c{escape_html(query)}\u201d — tap one to open it.</div>',
                 unsafe_allow_html=True)
     for sec in results:
         st.button(_stock_label(sec), key=f"{key}_res_{sec.symbol}",
                   use_container_width=True, on_click=_open_stock,
                   args=(sec.symbol, navigate))
+
+
+def _search_chips(key, navigate=False):
+    recent = [universe.get(x) for x in
+              st.session_state.get("ss_recent_stocks", [])]
+    recent = [x for x in recent if x]
+    chips = recent or _popular_stocks(6)
+    if not chips:
+        return
+    st.markdown(f'<div class="ss-chiprow">'
+                f'{"Recent" if recent else "Popular"}</div>',
+                unsafe_allow_html=True)
+    cols = st.columns(min(3, len(chips)))
+    for i, sec in enumerate(chips):
+        cols[i % len(cols)].button(
+            sec.symbol, key=f"{key}_chip_{sec.symbol}",
+            use_container_width=True, on_click=_open_stock,
+            args=(sec.symbol, navigate))
+
+
+def stock_search(key, navigate=False):
+    """Live search for all 2,657 stocks (approved Day 1 extra swap).
+
+    Suggestions appear while typing -- j, then ji, then jio narrows
+    live, no Enter press -- via a custom component that ranks in the
+    browser with the same rules as Universe.search. Tapping a result
+    opens that stock. The classic Enter search stays below as a
+    fallback if the component ever fails to load.
+    """
+    st.session_state.setdefault("ss_selected_symbol", "RELIANCE")
+    picked = None
+    if _live_search_component is not None:
+        try:
+            picked = _live_search_component(
+                stocks=_live_search_rows(),
+                theme=THEMES[CURRENT_THEME],
+                placeholder=(f"Search {len(universe):,} stocks — "
+                             "try jio, SBI, HDFC Bank…"),
+                key=f"{key}_live", default=None)
+        except Exception:
+            picked = None
+            st.caption("Live search could not load — use the classic "
+                       "search below.")
+    if isinstance(picked, dict) and picked.get("symbol"):
+        nonce_key = f"{key}_live_nonce"
+        if st.session_state.get(nonce_key) != picked.get("nonce"):
+            st.session_state[nonce_key] = picked.get("nonce")
+            sec = universe.get(picked["symbol"])
+            if sec is not None:
+                _remember_stock(sec.symbol)
+                if navigate:
+                    # Sidebar radio already exists this run; apply the
+                    # page switch at the top of the next run instead.
+                    st.session_state["ss_pending_page"] = "Stock Analysis"
+                    st.rerun()
+    _search_chips(key, navigate)
+    with st.expander("Classic search (press Enter)"):
+        _classic_stock_search(f"{key}_classic", navigate)
 
 
 def pick_stock(key="stock", label="Search any stock", default="RELIANCE"):
