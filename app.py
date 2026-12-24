@@ -15,6 +15,7 @@ Price data: Demo by default. Choose "Delayed (Yahoo Finance)" in the sidebar
 provider fails, StockSense falls back to clearly-labelled demo prices.
 News: empty until demo fixtures are loaded or public RSS feeds are refreshed.
 """
+import json
 import os
 from pathlib import Path
 
@@ -183,6 +184,52 @@ hr{border-color:var(--line)!important;margin:2rem 0}
   transition:all .15s ease}
 .stButton>button:hover,[data-testid="stDownloadButton"]>button:hover{
   border-color:var(--mint);color:var(--mint);background:var(--mint-dim)}
+.stButton>button:focus-visible,
+[data-testid="stDownloadButton"]>button:focus-visible{
+  outline:2px solid var(--mint);outline-offset:2px}
+
+/* Day 1 extra: quiet button state transitions (Juned-approved).
+   Primary Analyse actions are the tap-to-open stock results/chips:
+   one subtle mint segment chases the border on hover/focus, with a
+   small press dip. Saved/ready states use the same mint in Dark and
+   Light via variables -- no showy fills, no fake progress. */
+@property --ss-chase-angle{syntax:"<angle>";initial-value:0deg;inherits:false}
+[class*="st-key-"][class*="_result_"] button,
+[class*="st-key-"][class*="_chip_"] button{
+  border:1px solid transparent!important;color:var(--ink)!important;
+  background:linear-gradient(var(--panel),var(--panel)) padding-box,
+    conic-gradient(from var(--ss-chase-angle),var(--line2) 0 76%,
+      var(--mint) 88%,var(--line2) 100%) border-box!important;
+  transition:transform .12s ease,box-shadow .18s ease,color .15s ease}
+[class*="st-key-"][class*="_result_"] button:hover,
+[class*="st-key-"][class*="_result_"] button:focus-visible,
+[class*="st-key-"][class*="_chip_"] button:hover,
+[class*="st-key-"][class*="_chip_"] button:focus-visible{
+  color:var(--mint)!important;box-shadow:0 0 0 1px var(--mint-dim);
+  animation:ss-border-chase 1.7s linear infinite}
+[class*="st-key-"][class*="_result_"] button:active,
+[class*="st-key-"][class*="_chip_"] button:active{
+  transform:scale(.985);box-shadow:0 0 0 1px var(--mint-dim)}
+@keyframes ss-border-chase{to{--ss-chase-angle:360deg}}
+.st-key-ss_save_screen_saved button,
+[class*="st-key-ss_watchlist_saved_"] button,
+.st-key-ss_pdf_ready button{
+  border-color:var(--mint)!important;color:var(--mint)!important;
+  background:var(--mint-dim)!important;opacity:1!important;
+  animation:ss-success-in .35s ease-out}
+@keyframes ss-success-in{from{transform:scale(.99);opacity:.72}
+  to{transform:scale(1);opacity:1}}
+@media(hover:none){
+  [class*="st-key-"][class*="_result_"] button:hover,
+  [class*="st-key-"][class*="_chip_"] button:hover{animation:none}}
+@media(prefers-reduced-motion:reduce){
+  [class*="st-key-"][class*="_result_"] button,
+  [class*="st-key-"][class*="_chip_"] button,
+  .st-key-ss_save_screen_saved button,
+  [class*="st-key-ss_watchlist_saved_"] button,
+  .st-key-ss_pdf_ready button{animation:none;transition:none}
+  [class*="st-key-"][class*="_result_"] button:active,
+  [class*="st-key-"][class*="_chip_"] button:active{transform:none}}
 [data-testid="stCheckbox"] label p{color:var(--muted);font-size:.9rem}
 [data-testid="stSlider"] [data-baseweb="slider"] div[role="slider"]{
   background:var(--mint)!important;border-color:var(--mint)!important}
@@ -423,6 +470,30 @@ st.markdown(CSS, unsafe_allow_html=True)
 
 
 # ------------------------------------------------------------------ helpers
+
+# -------------------------------------------------- button state helpers
+# Day 1 extra: success/ready labels are earned, never assumed. A Saved
+# state is set only after the database call returns the saved row (or
+# the stock is read back in the watchlist); a PDF is "ready" only
+# after real bytes with a PDF header exist for this exact symbol and
+# provider. Changing the inputs changes the signature, so the button
+# honestly returns to its action label.
+def _action_signature(*parts):
+    """Stable signature for one exact action + its inputs."""
+    return json.dumps(parts, sort_keys=True, default=str)
+
+
+def _pdf_ready_for(state, symbol, provider_name):
+    """True only for prepared PDF bytes matching symbol + provider."""
+    if not isinstance(state, dict):
+        return False
+    data = state.get("data")
+    return (state.get("symbol") == symbol
+            and state.get("provider") == provider_name
+            and isinstance(data, (bytes, bytearray))
+            and bytes(data).startswith(b"%PDF"))
+
+
 def badge_html(chart):
     label, colour = data_badge(chart)
     return f'<span class="ss-badge ss-{colour}">{escape_html(label)}</span>'
@@ -1221,11 +1292,50 @@ elif page == "Stock Analysis":
             with st.expander(pretty_key(name)):
                 st.caption(card["formula"])
                 clean_table(labelled_rows(card["inputs"]))
-        st.download_button("Download PDF snapshot",
-                           features.pdf_stock_snapshot(sec.symbol, universe,
-                                                       provider=provider),
-                           file_name=f"{sec.symbol}-stocksense.pdf",
-                           mime="application/pdf")
+        # Honest two-step PDF: "Preparing" shows only while the real
+        # snapshot is being generated; "ready" appears only after
+        # valid PDF bytes exist for this symbol + provider. Nothing
+        # is generated on ordinary reruns, and switching stock or
+        # provider invalidates the prepared file.
+        _pdf_state = st.session_state.get("ss_pdf_snapshot")
+        if _pdf_ready_for(_pdf_state, sec.symbol, provider.name):
+            with st.container(key="ss_pdf_ready"):
+                st.download_button(
+                    "\u2713 PDF ready \u2014 Download PDF snapshot",
+                    bytes(_pdf_state["data"]),
+                    file_name=f"{sec.symbol}-stocksense.pdf",
+                    mime="application/pdf",
+                    key=f"ss_pdf_download_{sec.symbol}")
+            st.caption(f"Prepared for {sec.symbol} with "
+                       f"{provider.name} data. Prepare again after "
+                       "changing stock or price data.")
+            if st.button("Prepare PDF again",
+                         key=f"ss_pdf_reprepare_{sec.symbol}"):
+                st.session_state.pop("ss_pdf_snapshot", None)
+                st.rerun()
+        elif st.button("Prepare PDF snapshot",
+                       key=f"ss_pdf_prepare_{sec.symbol}"):
+            try:
+                with st.spinner(f"Preparing PDF snapshot for "
+                                f"{sec.symbol}\u2026"):
+                    _pdf_bytes = features.pdf_stock_snapshot(
+                        sec.symbol, universe, provider=provider)
+            except Exception:
+                st.session_state.pop("ss_pdf_snapshot", None)
+                st.error("The PDF could not be prepared. Nothing was "
+                         "downloaded; please try again.")
+            else:
+                if bytes(_pdf_bytes).startswith(b"%PDF"):
+                    st.session_state["ss_pdf_snapshot"] = {
+                        "symbol": sec.symbol,
+                        "provider": provider.name,
+                        "data": bytes(_pdf_bytes),
+                    }
+                    st.rerun()
+                else:
+                    st.session_state.pop("ss_pdf_snapshot", None)
+                    st.error("The PDF could not be prepared. Nothing "
+                             "was downloaded; please try again.")
     with tabs[1]:
         metric_row([
             ("News tone", agg["conclusion"], None),
@@ -1430,9 +1540,28 @@ elif page == "Screener":
     st.download_button("Export CSV", features.rows_to_csv(result, columns),
                        file_name="stocksense-screen.csv", mime="text/csv")
     name = st.text_input("Save this screen as")
-    if st.button("Save screen") and name:
-        features.save_screen(name, filters, columns, user_id=user_id)
-        st.success(f"Saved screen “{name}”")
+    _save_sig = _action_signature("save_screen", user_id, name.strip(),
+                                  filters, columns or [])
+    _is_saved = (bool(name.strip()) and st.session_state.get(
+        "ss_saved_screen_sig") == _save_sig)
+    with st.container(key="ss_save_screen_saved" if _is_saved
+                      else "ss_save_screen"):
+        _save_clicked = st.button(
+            "\u2713 Saved" if _is_saved else "Save screen",
+            key="ss_save_screen_btn",
+            disabled=_is_saved or not name.strip())
+    if _save_clicked and name.strip():
+        try:
+            _saved_row = features.save_screen(
+                name.strip(), filters, columns, user_id=user_id)
+        except Exception:
+            st.error("That screen could not be saved. Please try again.")
+        else:
+            if _saved_row and _saved_row.get("name") == name.strip():
+                st.session_state["ss_saved_screen_sig"] = _save_sig
+                st.rerun()
+            else:
+                st.error("That screen could not be saved. Please try again.")
     saved = features.list_saved_screens(user_id=user_id)
     if saved:
         st.markdown("## Your saved screens")
@@ -1463,9 +1592,26 @@ elif page == "Watchlists":
         else:
             st.caption("Empty watchlist — add your first stock below.")
         sec = pick_stock(key=f"wl{wl['id']}")
-        if st.button(f"Add {sec.symbol}", key=f"add{wl['id']}"):
-            features.watchlist_add(wl["id"], sec.symbol, user_id=user_id)
-            st.rerun()
+        # Saved is read back from the database on rerun: the button
+        # shows "\u2713 Saved" only when this stock really is in
+        # this watchlist, and returns to "Add" for any other stock.
+        _in_watchlist = sec.symbol in {
+            item["stock_ticker"] for item in items}
+        with st.container(
+                key=(f"ss_watchlist_saved_{wl['id']}" if _in_watchlist
+                     else f"ss_watchlist_add_{wl['id']}")):
+            _add_clicked = st.button(
+                "\u2713 Saved" if _in_watchlist else f"Add {sec.symbol}",
+                key=f"add{wl['id']}", disabled=_in_watchlist)
+        if _add_clicked:
+            try:
+                features.watchlist_add(wl["id"], sec.symbol,
+                                       user_id=user_id)
+            except Exception:
+                st.error(f"{sec.symbol} could not be saved to this "
+                         "watchlist. Please try again.")
+            else:
+                st.rerun()
         if items:
             remove = st.selectbox("Remove", [i["stock_ticker"] for i in items],
                                   key=f"rm{wl['id']}")
