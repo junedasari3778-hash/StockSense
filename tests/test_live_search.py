@@ -94,16 +94,19 @@ console.log(JSON.stringify(out));
 
 
 class LiveSearchAppWiring(unittest.TestCase):
-    def test_app_uses_component_with_classic_fallback(self):
+    def test_app_uses_native_live_dropdown_no_iframe(self):
+        # Regression (2026-12-24): custom component iframe left Juned
+        # typing on his phone with nothing coming. Native selectbox
+        # filters on every keystroke and cannot fail to load.
         src = Path("app.py").read_text(encoding="utf-8")
-        self.assertIn("declare_component", src)
-        self.assertIn("live_search.COMPONENT_DIR", src)
-        self.assertIn("_classic_stock_search", src)
-        self.assertIn("Classic search (press Enter)", src)
-        # Tap on Market Home navigates via pending page (applied before
-        # the sidebar radio exists), never by mutating ss_page late.
-        self.assertIn('st.session_state["ss_pending_page"]', src)
-        self.assertIn('pop("ss_pending_page"', src)
+        self.assertIn("_live_search_options", src)
+        self.assertIn("index=None", src)
+        self.assertIn("on_change=_live_pick", src)
+        self.assertNotIn("declare_component", src)
+        self.assertNotIn("Classic search (press Enter)", src)
+        # Alias keywords in labels so type-to-filter finds zomato/sbi.
+        self.assertIn("HAND_ALIASES", src)
+        self.assertIn("also: ", src)
 
 
 if __name__ == "__main__":
