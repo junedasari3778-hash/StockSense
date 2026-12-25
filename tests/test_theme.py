@@ -125,7 +125,7 @@ class ChartThemeFixes(unittest.TestCase):
 
     def test_chart_ticks_not_clipped_or_overlapping(self):
         self.assertIn("automargin=True", SRC)
-        self.assertIn("margin=dict(l=12, r=76, t=72, b=64)", SRC)
+        self.assertIn("margin=dict(l=12, r=84, t=96, b=72)", SRC)
         self.assertIn('tickprefix="₹"', SRC)
         self.assertIn('tickformat=".3s"', SRC)  # ₹2.52k, not ₹2,523.85
         self.assertIn("nticks=6", SRC)

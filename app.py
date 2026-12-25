@@ -94,16 +94,16 @@ CHART_THEMES = {
     "Dark": {"ink": "#F2F4F3", "muted": "#A7B0B5", "mint": "#7FD8BE",
              "mint_fill": "rgba(127,216,190,.55)",
              "mint_area": "rgba(127,216,190,.08)",
-             "mint_vol": "rgba(127,216,190,.45)", "red": "#E79A9A",
+             "mint_vol": "rgba(127,216,190,.68)", "red": "#E79A9A",
              "red_fill": "rgba(231,154,154,.55)",
-             "red_vol": "rgba(231,154,154,.45)", "amber": "#D9B36A",
+             "red_vol": "rgba(231,154,154,.62)", "amber": "#D9B36A",
              "blue": "#93B8D8", "grid": "rgba(255,255,255,.05)"},
     "Light": {"ink": "#14201B", "muted": "#43534B", "mint": "#0B6E54",
               "mint_fill": "rgba(11,110,84,.45)",
               "mint_area": "rgba(11,110,84,.08)",
-              "mint_vol": "rgba(11,110,84,.40)", "red": "#B4233A",
+              "mint_vol": "rgba(11,110,84,.62)", "red": "#B4233A",
               "red_fill": "rgba(180,35,58,.42)",
-              "red_vol": "rgba(180,35,58,.38)", "amber": "#7A5200",
+              "red_vol": "rgba(180,35,58,.55)", "amber": "#7A5200",
               "blue": "#1D5FA8", "grid": "rgba(20,32,27,.08)"},
 }
 
@@ -240,9 +240,13 @@ hr{border-color:var(--line)!important;margin:2rem 0}
 
 /* tabs: text only, mint underline */
 [data-testid="stTabs"] [data-baseweb="tab-list"]{
-  gap:1.6rem;border-bottom:1px solid var(--line);background:transparent}
+  gap:1.15rem;border-bottom:1px solid var(--line);background:transparent;
+  flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+  -webkit-overflow-scrolling:touch}
+[data-testid="stTabs"] [data-baseweb="tab-list"]::-webkit-scrollbar{display:none}
 [data-testid="stTabs"] [data-baseweb="tab"]{
-  color:var(--muted);background:transparent;padding:.55rem 0;font-size:.94rem}
+  color:var(--muted);background:transparent;padding:.55rem .05rem;
+  font-size:.94rem;flex:0 0 auto;white-space:nowrap}
 [data-testid="stTabs"] [aria-selected="true"]{color:var(--ink)!important;
   font-weight:600}
 [data-testid="stTabs"] [data-baseweb="tab-highlight"]{
@@ -730,6 +734,34 @@ def sentiment_history_chart(history):
                     config={"displayModeBar": False})
 
 
+def price_axis_range(candles, extra_series=()):
+    """Padded price range around real data (never forced to zero)."""
+    vals=[]
+    for c in candles or []:
+        for k in ("low","high","close"):
+            try: vals.append(float(c[k]))
+            except (KeyError,TypeError,ValueError): pass
+    for series in extra_series or ():
+        for v in series or []:
+            try:
+                if v is not None: vals.append(float(v))
+            except (TypeError,ValueError): pass
+    vals=[v for v in vals if v==v and abs(v)!=float("inf")]
+    if not vals: return None
+    lo,hi=min(vals),max(vals); span=hi-lo
+    pad=span*0.06 if span else max(abs(hi)*0.02,1)
+    return [lo-pad,hi+pad]
+
+
+def price_tickformat(candles):
+    vals=[]
+    for c in candles or []:
+        try: vals.append(abs(float(c["close"])))
+        except (KeyError,TypeError,ValueError): pass
+    top=max(vals) if vals else 0
+    return ",.0f" if top>=100 else ",.2f"
+
+
 def price_chart(chart, tech, key, show_overlays=True, title="Price chart"):
     """One beautiful chart. Plotly if available, line_chart fallback."""
     candles = chart["candles"]
@@ -780,8 +812,7 @@ def price_chart(chart, tech, key, show_overlays=True, title="Price chart"):
     else:
         fig.add_trace(go.Scatter(
             x=times, y=closes, name="Close", mode="lines",
-            line=dict(color=CHART["mint"], width=2),
-            fill="tozeroy", fillcolor=CHART["mint_area"]), row=1, col=1)
+            line=dict(color=CHART["mint"], width=2.4)), row=1, col=1)
     if show_sma:
         fig.add_trace(go.Scatter(x=times, y=tech["series"]["sma_20"],
                                  name="SMA 20", mode="lines",
@@ -801,14 +832,14 @@ def price_chart(chart, tech, key, show_overlays=True, title="Price chart"):
     fig.update_layout(
         title=dict(text=title, x=0, xanchor="left", y=0.98, yanchor="top",
                    font=dict(color=CHART["ink"], size=14)),
-        height=470, margin=dict(l=12, r=76, t=72, b=64),
+        height=480, margin=dict(l=12, r=84, t=96, b=72), bargap=0.25,
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
         font=dict(color=CHART["muted"], size=11,
                   family="-apple-system,Segoe UI,Inter,Roboto,sans-serif"),
         showlegend=True, hovermode="x unified",
         hoverlabel=dict(bgcolor=THEMES[CURRENT_THEME]["--panel"],
                         font=dict(color=CHART["ink"])),
-        legend=dict(orientation="h", y=1.10, x=1, xanchor="right",
+        legend=dict(orientation="h", y=1.07, x=0, xanchor="left",
                     yanchor="bottom",
                     font=dict(color=CHART["muted"], size=11)),
         xaxis=_axis("Date" if not show_vol else None, nticks=6,
@@ -816,13 +847,18 @@ def price_chart(chart, tech, key, show_overlays=True, title="Price chart"):
                     showticklabels=not show_vol,
                     rangeslider=dict(visible=False)),
         yaxis=_axis("Price (₹)", side="right", tickprefix="₹",
-                    tickformat=".3s", nticks=7))
+                    tickformat=price_tickformat(candles), nticks=6,
+                    range=price_axis_range(candles, [
+                        tech["series"].get("sma_20") if show_sma else [],
+                        tech["series"].get("ema_20") if show_ema else []])))
     if show_vol:
         fig.update_xaxes(**_axis("Date", nticks=6, tickangle=-30,
                                  tickformat="%d %b"),
                          row=2, col=1)
+        vmax=max([float(c.get("volume") or 0) for c in candles] or [0])
         fig.update_yaxes(**_axis("Volume", side="right",
-                                 tickformat=".3s", nticks=4),
+                                 tickformat=".2s", nticks=3,
+                                 range=[0, vmax*1.15] if vmax else None),
                          row=2, col=1)
         # Date ticks belong only under the volume row; painting them
         # on the price row overlapped the volume bars.
