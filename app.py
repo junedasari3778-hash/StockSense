@@ -277,8 +277,23 @@ hr{border-color:var(--line)!important;margin:2rem 0}
   letter-spacing:-.02em;color:var(--ink)}
 [data-testid="stMetricDelta"]{font-size:.82rem}
 [data-testid="stDataFrame"]{border:1px solid var(--line);border-radius:12px;
-  overflow:hidden}
+  overflow-x:auto}
 [data-testid="stDataFrame"] *{font-size:.9rem}
+/* Day 3: tables scroll sideways inside their own box on phones --
+   right-hand columns are never cut off by the page edge. */
+.ss-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;
+  border:1px solid var(--line);border-radius:12px;background:var(--panel2);
+  margin:.4rem 0 .8rem;max-width:100%}
+.ss-table{border-collapse:collapse;min-width:100%;width:max-content}
+.ss-table th{background:var(--panel);color:var(--muted);font-size:.72rem;
+  text-transform:uppercase;letter-spacing:.1em;text-align:left;
+  padding:.65rem .8rem;border-bottom:1px solid var(--line);
+  white-space:nowrap}
+.ss-table td{color:var(--ink);font-size:.9rem;padding:.6rem .8rem;
+  border-bottom:1px solid var(--line);white-space:nowrap;
+  font-variant-numeric:tabular-nums}
+.ss-table tr:last-child td{border-bottom:none}
+.ss-table td.ss-wrap-cell{white-space:normal;min-width:180px;max-width:340px}
 
 /* StockSense components */
 .ss-brand{font-size:1.28rem;font-weight:700;letter-spacing:-.03em;
@@ -353,7 +368,10 @@ hr{border-color:var(--line)!important;margin:2rem 0}
 .ss-price{font-size:2.5rem;font-weight:680;letter-spacing:-.03em;
   color:var(--ink);line-height:1.1}
 .ss-stockname{font-size:1.7rem;font-weight:670;letter-spacing:-.025em;
-  color:var(--ink)}
+  color:var(--ink);overflow-wrap:anywhere;line-height:1.2}
+.ss-stocksym{color:var(--muted);font-size:.95rem;font-weight:600;
+  margin-top:.2rem;overflow-wrap:anywhere}
+.ss-page,.ss-hero{overflow-wrap:anywhere}
 .ss-searchhint{color:var(--faint);font-size:.82rem;margin:.35rem 0 .8rem}
 .ss-chiprow{color:var(--faint);font-size:.78rem;text-transform:uppercase;
   letter-spacing:.12em;font-weight:600;margin:.9rem 0 .45rem}
@@ -364,8 +382,10 @@ hr{border-color:var(--line)!important;margin:2rem 0}
 /* phones: sidebar is the ONLY navigation (Juned preference).
    Keep it, make open/close buttons big and obvious, narrower drawer. */
 @media(max-width:860px){
-  .block-container{padding:1.2rem 1rem 3rem!important;max-width:100%!important;
+  .block-container{padding:4.4rem 1rem 3rem!important;max-width:100%!important;
     box-sizing:border-box;overflow-x:hidden}
+  .ss-stockname{font-size:1.45rem}
+  .ss-price{font-size:2.05rem;overflow-wrap:anywhere}
   [data-testid="stSidebar"]{min-width:78vw!important;max-width:320px!important;
     width:78vw!important;box-shadow:0 0 60px var(--shadow)}
   [data-testid="stSidebarCollapsedControl"],
@@ -375,6 +395,11 @@ hr{border-color:var(--line)!important;margin:2rem 0}
     border-radius:12px!important;width:48px!important;height:48px!important;
     top:.7rem!important;left:.7rem!important;z-index:1000001!important;
     align-items:center;justify-content:center;color:var(--mint)!important}
+  [data-testid="stSidebarCollapsedControl"] svg,
+  [data-testid="stExpandSidebarButton"] svg,
+  [data-testid="stSidebarCollapseButton"] svg{
+    color:var(--mint)!important;fill:var(--mint)!important;
+    width:26px!important;height:26px!important}
   [data-testid="stSidebarCollapseButton"]{
     background:var(--mint-dim)!important;border:1px solid var(--mint)!important;
     border-radius:10px!important;width:44px!important;height:44px!important;
@@ -423,7 +448,9 @@ input::placeholder,textarea::placeholder{color:var(--faint)!important;opacity:1}
   background:var(--mint-dim)!important;border-color:var(--mint)!important}
 .st-key-ss_theme label p{font-size:.86rem!important;color:var(--muted)!important}
 .st-key-ss_theme label:has(input:checked) p{color:var(--ink)!important}
-.st-key-ss_theme [data-testid="stWidgetLabel"] p,
+.st-key-ss_theme [data-testid="stWidgetLabel"],
+.st-key-ss_theme [data-testid="stTooltipIcon"]{display:none!important}
+.st-key-ss_theme{margin-top:-.4rem}
 [data-testid="stSidebar"] [data-testid="stWidgetLabel"] p{
   color:var(--muted)!important;font-size:.72rem;text-transform:uppercase;
   letter-spacing:.14em;font-weight:600}
@@ -496,6 +523,52 @@ def _pdf_ready_for(state, symbol, provider_name):
             and state.get("provider") == provider_name
             and isinstance(data, (bytes, bytearray))
             and bytes(data).startswith(b"%PDF"))
+
+
+def stock_count_label(count):
+    """'1 stock' / '2 stocks' -- never '1 stocks'."""
+    n = int(count or 0)
+    return f"{n:,} stock" if n == 1 else f"{n:,} stocks"
+
+
+def pretty_date(value):
+    """ISO timestamp -> '25 Dec 2026, 9:30 pm'; date -> '25 Dec 2026'."""
+    if value in (None, ""):
+        return "—"
+    text = str(value).strip()
+    from datetime import datetime
+    for fmt in ("%Y-%m-%dT%H:%M:%S.%f%z", "%Y-%m-%dT%H:%M:%S%z",
+                "%Y-%m-%dT%H:%M:%S.%f", "%Y-%m-%dT%H:%M:%S",
+                "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            dt = datetime.strptime(text.replace("Z", "+0000"), fmt)
+        except ValueError:
+            continue
+        if fmt == "%Y-%m-%d":
+            return dt.strftime("%d %b %Y")
+        hour = dt.strftime("%I").lstrip("0") or "12"
+        return (dt.strftime("%d %b %Y, ") + hour
+                + dt.strftime(":%M %p").lower())
+    return text
+
+
+def _cell_text(value):
+    """Readable table cell: pretty dates, no raw dicts/ISO strings."""
+    if value in (None, ""):
+        return "—"
+    if isinstance(value, bool):
+        return "Yes" if value else "No"
+    if isinstance(value, dict):
+        return ", ".join(f"{pretty_key(k)}: {_cell_text(v)}"
+                         for k, v in value.items()) or "—"
+    if isinstance(value, (list, tuple)):
+        return ", ".join(_cell_text(v) for v in value) or "—"
+    if isinstance(value, float):
+        return f"{value:,.2f}".rstrip("0").rstrip(".")
+    text = str(value)
+    if len(text) >= 10 and text[4:5] == "-" and text[7:8] == "-":
+        return pretty_date(text)
+    return text
 
 
 def badge_html(chart):
@@ -576,27 +649,28 @@ def show_skeleton(kind):
 
 
 def clean_table(rows, columns=None):
+    """Scrollable table: on phones it swipes sideways inside its box
+    instead of cutting off right-hand columns (Day 3 mobile QA)."""
     if not rows:
         st.caption("Nothing to show yet.")
         return
-    if columns:
-        rows = [{pretty_key(c): r.get(c) for c in columns} for r in rows]
-    else:
-        rows = [{pretty_key(k): v for k, v in r.items()} for r in rows]
-    try:
-        import pandas as pd
-        frame = pd.DataFrame(rows)
-        styled = (frame.style
-                  .set_properties(**{"background-color": THEMES[CURRENT_THEME]["--panel2"],
-                                     "color": THEMES[CURRENT_THEME]["--ink"]})
-                  .set_table_styles([{
-                      "selector": "th",
-                      "props": [("background-color",
-                                 THEMES[CURRENT_THEME]["--panel"]),
-                                ("color", THEMES[CURRENT_THEME]["--ink"])]}]))
-        st.dataframe(styled, use_container_width=True, hide_index=True)
-    except Exception:
-        st.dataframe(rows, use_container_width=True, hide_index=True)
+    keys = list(columns) if columns else list(rows[0].keys())
+    head = "".join(f"<th>{escape_html(pretty_key(k))}</th>" for k in keys)
+    body = []
+    for r in rows:
+        cells = []
+        for k in keys:
+            text = _cell_text(r.get(k))
+            cls = ' class="ss-wrap-cell"' if len(text) > 42 else ""
+            cells.append(f"<td{cls}>{escape_html(text)}</td>")
+        body.append("<tr>" + "".join(cells) + "</tr>")
+    st.markdown(
+        f'<div class="ss-table-wrap"><table class="ss-table">'
+        f"<thead><tr>{head}</tr></thead>"
+        f"<tbody>{''.join(body)}</tbody></table></div>",
+        unsafe_allow_html=True)
+    if len(keys) > 4:
+        st.caption("Swipe the table sideways to see all columns.")
 
 
 def mover_list(rows, empty_title, empty_body):
@@ -793,7 +867,7 @@ def price_chart(chart, tech, key, show_overlays=True, title="Price chart"):
             series["EMA 20"] = _nums(tech["series"]["ema_20"])
         st.line_chart(series)
         st.caption(f"{title} · Price (₹) by date · as of "
-                   f"{str(chart.get('as_of') or '—')[:16].replace('T', ' ')}")
+                   f"{pretty_date(chart.get('as_of'))}")
         return
     times = [c["time"] for c in candles]
     closes = [c["close"] for c in candles]
@@ -869,7 +943,7 @@ def price_chart(chart, tech, key, show_overlays=True, title="Price chart"):
                          linecolor=CHART["grid"], row=1, col=1)
     st.plotly_chart(fig, use_container_width=True, theme=None,
                     config={"displayModeBar": False})
-    st.caption(f"As of {str(chart.get('as_of') or '—')[:16].replace('T', ' ')} · "
+    st.caption(f"As of {pretty_date(chart.get('as_of'))} · "
                "Indicators describe the chart; they are not signals.")
 
 
@@ -1002,9 +1076,7 @@ with st.sidebar:
                 unsafe_allow_html=True)
     st.markdown("### Theme")
     st.radio("Theme", ["Dark", "Light"], key="ss_theme", horizontal=True,
-             label_visibility="collapsed",
-             help="Dark is the default. Light is equally supported -- "
-                  "cards, charts, search and tables all follow it.")
+             label_visibility="collapsed")
     show_admin = False
     if ADMIN_ENABLED:
         show_admin = st.checkbox(
@@ -1173,10 +1245,12 @@ def stock_search(key, navigate=False):
     st.session_state.setdefault("ss_selected_symbol", "RELIANCE")
     query = st.text_input(
         "Search any stock", key=f"{key}_query",
-        placeholder=(f"Search {len(universe):,} stocks \u2014 "
-                     "type SBI, HDFC Bank, zomato, then press Enter"),
+        placeholder="Search SBI, HDFC Bank, zomato\u2026",
         label_visibility="collapsed",
         help="Type a symbol, company or common name, then press Enter.")
+    st.markdown(f'<div class="ss-searchhint">Search '
+                f'{len(universe):,} stocks \u2014 type, then press '
+                f'Enter.</div>', unsafe_allow_html=True)
     if query and query.strip():
         _skel = show_skeleton("search")
         results = _search_stocks(query.strip(), limit=8)
@@ -1208,7 +1282,7 @@ def pick_stock(key="stock", label="Search any stock", default="RELIANCE"):
     chosen = st.selectbox(
         label, symbols, index=index, key=key,
         format_func=lambda sym: _stock_label(universe.get(sym)),
-        placeholder=f"Search {len(universe):,} stocks…",
+        placeholder="Search SBI, HDFC Bank, zomato…",
         help="Type a symbol or company name to filter.")
     return universe.get(chosen)
 
@@ -1292,8 +1366,8 @@ elif page == "Stock Analysis":
     st.markdown(
         f'<div class="ss-eyebrow">{escape_html(sec.exchange or "NSE")} · '
         f'{escape_html(sec.sector or "Unclassified")}</div>'
-        f'<div class="ss-stockname">{escape_html(sec.company_name)} '
-        f'<span class="ss-muted">— {escape_html(sec.symbol)}</span></div>',
+        f'<div class="ss-stockname">{escape_html(sec.company_name)}</div>'
+        f'<div class="ss-stocksym">{escape_html(sec.symbol)}</div>',
         unsafe_allow_html=True)
     chg = tech.get("change_pct")
     chg_cls = "ss-pos" if (chg or 0) >= 0 else "ss-neg"
@@ -1399,7 +1473,7 @@ elif page == "Stock Analysis":
                 f'<br><span class="ss-badge ss-{colour}">{escape_html(e["label"])} · '
                 f'{fmt_num(e["score"], 0)}/100</span> '
                 f'<span class="ss-muted">{escape_html(e.get("source") or "unknown source")} · '
-                f'{escape_html(str(e.get("pub_date") or "undated")[:16].replace("T", " "))} · '
+                f'{escape_html(pretty_date(e.get("pub_date")) if e.get("pub_date") else "undated")} · '
                 f'match {float(e.get("match_confidence") or 0):.0%}</span></div>',
                 unsafe_allow_html=True)
             st.caption(f"Why this tone: {e.get('explanation') or '—'}")
@@ -1551,7 +1625,9 @@ elif page == "Screener":
     page_head("Screener",
               "Free filters, saved screens, custom columns and CSV export. "
               "No paywall.")
+    _skel = show_skeleton("search")
     rows = features.screener_rows(universe, provider=provider, limit=300)
+    _skel.empty()
     badge({"provider": rows[0]["provider"] if rows else "demo",
            "is_demo": not rows or rows[0]["provider"] == "demo"})
     st.caption("Sample: first 300 of the loaded universe for speed; "
@@ -1572,7 +1648,7 @@ elif page == "Screener":
     else:
         empty_state("No stocks match this screen",
                     "Loosen the RSI, sentiment or article filters.")
-    st.caption(f"{len(result)} of {len(rows)} sampled stocks.")
+    st.caption(f"{stock_count_label(len(result))} of {len(rows)} sampled.")
     st.download_button("Export CSV", features.rows_to_csv(result, columns),
                        file_name="stocksense-screen.csv", mime="text/csv")
     name = st.text_input("Save this screen as")
@@ -1619,7 +1695,7 @@ elif page == "Watchlists":
                     "Create one above, then add stocks to track them here.")
     for wl in watchlists:
         st.markdown(f"## {escape_html(wl['name'])} "
-                    f'<span class="ss-muted">({wl["items"]} stocks)</span>',
+                    f'<span class="ss-muted">({stock_count_label(wl["items"])})</span>',
                     unsafe_allow_html=True)
         items = features.watchlist_items(wl["id"], universe, provider=provider,
                                          user_id=user_id)

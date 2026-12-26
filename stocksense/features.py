@@ -366,9 +366,54 @@ def seed_demo_events_ipos(path=None):
 
 
 # ── PDF stock snapshot (stdlib writer; text escaped) ────────────────────────
+# Day 3: plain-English lines only. No raw internal dicts, no "inputs={...}",
+# dashes/rupee rendered as safe text (Helvetica latin-1 has no em dash or
+# rupee sign -- they used to print as "?"), and lines wrapped by WORD at a
+# width that fits the page so the right edge is never cut.
+_PDF_REPLACEMENTS = {
+    "—": "-", "–": "-", "₹": "Rs. ", "✓": "Yes", "⚠": "Caution",
+    "·": "-", "…": "...", "“": '"', "”": '"', "‘": "'", "’": "'",
+    "×": "x", "−": "-", "±": "+/-",
+}
+
+
+def _pdf_text(text) -> str:
+    out = str(text)
+    for src, dst in _PDF_REPLACEMENTS.items():
+        out = out.replace(src, dst)
+    return out.encode("latin-1", "replace").decode("latin-1")
+
+
 def _pdf_escape(text) -> str:
-    return str(text).replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)") \
-                    .encode("latin-1", "replace").decode("latin-1")
+    return _pdf_text(text).replace("\\", "\\\\") \
+                          .replace("(", "\\(").replace(")", "\\)")
+
+
+def _pdf_num(value, suffix=""):
+    if value in (None, ""):
+        return "not available"
+    if isinstance(value, float):
+        text = f"{value:,.2f}".rstrip("0").rstrip(".")
+    else:
+        text = str(value)
+    return text + suffix
+
+
+def _pdf_wrap(lines, width=82):
+    """Word-wrap (never mid-word slicing) so nothing runs off the page.
+    82 chars at 11pt Helvetica from x=48 stays inside the 595pt page."""
+    import textwrap
+    wrapped = []
+    for line in lines:
+        if not line:
+            wrapped.append("")
+            continue
+        indent = "  " if line.startswith("  ") else ""
+        wrapped.extend(textwrap.wrap(
+            line.strip(), width=width, initial_indent=indent,
+            subsequent_indent=indent + "  ",
+            break_long_words=False, break_on_hyphens=False) or [""])
+    return wrapped
 
 
 def pdf_stock_snapshot(symbol, universe=None, path=None, provider=None) -> bytes:
@@ -377,42 +422,58 @@ def pdf_stock_snapshot(symbol, universe=None, path=None, provider=None) -> bytes
         lines = [f"StockSense snapshot: {symbol}", page["reason"]]
     else:
         sec, tech, agg = page["security"], page["technical"], page["news"]["aggregate"]
+        returns = tech.get("returns_pct") or {}
+        ret_text = ", ".join(
+            f"{k.upper()} {_pdf_num(v, '%')}" for k, v in returns.items()
+            if v is not None) or "not available"
         lines = [
-            f"StockSense snapshot — {sec['company_name']} ({sec['symbol']})",
-            f"Exchange {sec['exchange']}  ISIN {sec['isin'] or '-'}  "
-            f"Sector {sec['sector'] or 'Unclassified'}",
-            f"Data: {page['chart']['delay_label']} (provider {page['chart']['provider']})",
+            f"StockSense snapshot - {sec['company_name']} ({sec['symbol']})",
+            f"Exchange: {sec['exchange']}   Sector: "
+            f"{sec['sector'] or 'Unclassified'}",
+            f"ISIN: {sec['isin'] or 'not available'}",
+            f"Data: {page['chart']['delay_label']} "
+            f"(provider: {page['chart']['provider']})",
             "",
-            f"Last close: {tech.get('last_close')}  Change %: {tech.get('change_pct')}",
-            f"RSI(14): {tech.get('rsi_14')}  SMA20: {tech.get('sma_20')}  "
-            f"SMA50: {tech.get('sma_50')}",
-            f"Support: {tech.get('support')}  Resistance: {tech.get('resistance')}",
-            f"Returns %: {tech.get('returns_pct')}",
+            f"Last close: Rs. {_pdf_num(tech.get('last_close'))}   "
+            f"Change: {_pdf_num(tech.get('change_pct'), '%')}",
+            f"RSI (14): {_pdf_num(tech.get('rsi_14'))}   "
+            f"SMA 20: {_pdf_num(tech.get('sma_20'))}   "
+            f"SMA 50: {_pdf_num(tech.get('sma_50'))}",
+            f"Support: {_pdf_num(tech.get('support'))}   "
+            f"Resistance: {_pdf_num(tech.get('resistance'))}",
+            f"Returns: {ret_text}",
             "",
-            f"News tone: {agg['conclusion']}  Score: {agg['score']}/100  "
-            f"Articles: {agg['article_count']}  Confidence: {agg['confidence']:.0%}",
+            f"News tone: {agg['conclusion']}   "
+            f"Score: {_pdf_num(agg['score'])}/100   "
+            f"Articles: {agg['article_count']}   "
+            f"Confidence: {agg['confidence']:.0%}",
             agg["explanation"],
             "",
-            "Scorecards (transparent formulas in app):",
+            "Scores (0-100, formulas shown in the app):",
         ]
         for name, card in page["scorecards"].items():
-            lines.append(f"  {name}: {card['score']}  inputs={card['inputs']}")
+            label = name.replace("_", " ").title()
+            score = ("no evidence yet" if card["score"] is None
+                     else f"{_pdf_num(card['score'])}/100")
+            lines.append(f"  {label}: {score}")
+            if card.get("formula"):
+                lines.append(f"    How: {card['formula']}")
         lines += ["", "Risk checklist:"]
         for c in page["risk"]:
-            lines.append(f"  [{c['status']}] {c['check']}: {c['detail']}")
+            status = {"ok": "OK", "caution": "Caution",
+                      "unknown": "Unknown"}.get(c["status"], c["status"])
+            lines.append(f"  [{status}] {c['check']}: {c['detail']}")
         lines += ["", "Evidence headlines:"]
-        for e in page["news"]["evidence"][:10]:
-            lines.append(f"  ({e['label']} {e['score']}) {e['headline']} "
-                         f"[{e.get('source') or 'unknown'} {e.get('pub_date') or 'undated'}]")
+        for e in page["news"]["evidence"][:8]:
+            when = str(e.get("pub_date") or "undated")[:10]
+            lines.append(f"  ({e['label']}, {_pdf_num(e['score'])}/100) "
+                         f"{e['headline']} "
+                         f"[{e.get('source') or 'unknown source'}, {when}]")
         if not page["news"]["evidence"]:
             lines.append("  No matched headlines yet.")
-        lines += ["", "Analysis only — not investment advice, not a trading platform."]
-    # Wrap long lines for the simple layout.
-    wrapped = []
-    for line in lines:
-        while len(line) > 105:
-            wrapped.append(line[:105]); line = "  " + line[105:]
-        wrapped.append(line)
+        lines += ["", "Analysis only - not investment advice, "
+                      "not a trading platform."]
+    wrapped = _pdf_wrap([_pdf_text(line) for line in lines])
     stream = ["BT /F1 11 Tf 48 800 Td 14 TL"]
     for line in wrapped[:52]:
         stream.append(f"({_pdf_escape(line)}) Tj T*")

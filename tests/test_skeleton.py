@@ -45,14 +45,16 @@ class SkeletonLoading(unittest.TestCase):
     def test_placeholders_cleared_and_no_fake_delay(self):
         for kind in ("indices", "stock", "search"):
             self.assertIn(f'show_skeleton("{kind}")', SRC)
-        self.assertEqual(SRC.count("_skel.empty()"), 3)
+        # Day 3 added a Screener skeleton (old-content flash fix)
+        self.assertEqual(SRC.count("_skel.empty()"), 4)
         self.assertNotIn("time.sleep", SRC)
         self.assertNotIn("sleep(", SRC)
 
     def test_no_skeleton_on_small_controls(self):
         # Only large-area kinds; none for buttons/tabs/sidebar/search box.
         kinds = re.findall(r'show_skeleton\("(\w+)"\)', SRC)
-        self.assertEqual(sorted(kinds), ["indices", "search", "stock"])
+        self.assertEqual(sorted(kinds),
+                         ["indices", "search", "search", "stock"])
 
     def test_preserved_behaviour_markers(self):
         self.assertIn("on_click=_open_stock", SRC)          # search nav
