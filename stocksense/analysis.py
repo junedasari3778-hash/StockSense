@@ -206,6 +206,52 @@ def stock_page(symbol, universe=None, path=None, timeframe="3M", provider=None) 
     }
 
 
+def homepage_sample(symbol="RELIANCE", universe=None, path=None,
+                    provider=None) -> dict:
+    """Day 4 homepage sample card: the SAME computation the stock page
+    shows (chart provider -> technicals -> scorecards, published news
+    evidence -> aggregate), minus the heavy peer/backtest sections so
+    the homepage stays light. Nothing here is a mock number: scores are
+    computed from the loaded candles, the headline (if any) is real
+    published evidence with source + date, and the price data keeps its
+    demo/delayed label. No evidence = "no evidence yet", never invented.
+    """
+    universe = universe or default_universe()
+    sec = universe.get(symbol)
+    if sec is None:
+        return {"available": False,
+                "reason": f"{symbol} not in loaded universe."}
+    chart = get_chart_data(sec.symbol, "3M", provider=provider)
+    tech = technicals.analyse(chart["candles"])
+    evidence = news_pipeline.get_evidence(sec.symbol, path)
+    summary = db.get_summary_or_default(sec.symbol, path)
+    agg = aggregate_evidence(evidence)
+    top = evidence[0] if evidence else None
+    return {
+        "available": True,
+        "security": {"symbol": sec.symbol,
+                     "company_name": sec.company_name,
+                     "sector": sec.sector, "exchange": sec.exchange},
+        "chart": {k: chart.get(k) for k in
+                  ("provider", "requested_provider", "data_kind",
+                   "delay_label", "is_demo", "fallback_used",
+                   "fallback_reason", "as_of", "generated_at",
+                   "timeframe")},
+        "closes": [c["close"] for c in chart["candles"]],
+        "technical": tech,
+        "scorecards": scorecards(summary, tech),
+        "news": {"aggregate": agg, "article_count": len(evidence),
+                 "top_headline": None if top is None else {
+                     "headline": top.get("headline"),
+                     "source": top.get("source"),
+                     "published_at": top.get("pub_date"),
+                     "url": top.get("source_link"),
+                     "label": top.get("label")}},
+        "source": "StockSense analysis (same computation as the "
+                  "stock page)",
+    }
+
+
 def market_home(universe=None, path=None, provider=None, sample=60) -> dict:
     universe = universe or default_universe()
     indices = []

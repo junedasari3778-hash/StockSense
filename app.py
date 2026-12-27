@@ -302,7 +302,7 @@ hr{border-color:var(--line)!important;margin:2rem 0}
 .ss-brandsub{color:var(--faint);font-size:.8rem;margin:.15rem 0 1.2rem}
 .ss-eyebrow{font-size:.7rem;text-transform:uppercase;letter-spacing:.16em;
   color:var(--faint);font-weight:600}
-.ss-hero{font-size:2.35rem;line-height:1.08;letter-spacing:-.035em;
+.ss-hero{font-size:2.7rem;line-height:1.08;letter-spacing:-.035em;
   font-weight:680;color:var(--ink);max-width:720px;margin:.4rem 0 .9rem}
 .ss-herosub{color:var(--muted);font-size:1.05rem;line-height:1.55;
   max-width:560px;margin-bottom:1rem}
@@ -455,6 +455,90 @@ input::placeholder,textarea::placeholder{color:var(--faint)!important;opacity:1}
   color:var(--muted)!important;font-size:.72rem;text-transform:uppercase;
   letter-spacing:.14em;font-weight:600}
 
+/* Day 4 homepage (approved prototype v2): 90-9-1 colour, mint ~1%
+   (logo's tallest bar, search focus, sample label, chart end dot),
+   one primary button, grouped sidebar, Theme at the bottom. */
+.ss-logo{display:flex;align-items:center;gap:.55rem}
+.ss-logo-bars{display:inline-flex;align-items:flex-end;gap:3px;height:22px}
+.ss-logo-bars i{display:block;width:5px;border-radius:3px;
+  background:var(--faint)}
+.ss-logo-bars i:nth-child(1){height:9px;opacity:.55}
+.ss-logo-bars i:nth-child(2){height:15px;opacity:.8}
+.ss-logo-bars i:nth-child(3){height:22px;background:var(--mint)}
+.ss-trust{display:flex;flex-wrap:wrap;gap:.35rem 1rem;border:1px solid var(--line);
+  border-radius:12px;background:var(--panel2);padding:.65rem 1rem;
+  color:var(--muted);font-size:.88rem;margin:.2rem 0 1.1rem;max-width:760px}
+.ss-trust b{color:var(--ink);font-weight:600}
+.ss-home-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem;
+  margin:1.2rem 0 .4rem}
+.ss-home-card{border:1px solid var(--line);border-radius:16px;
+  background:var(--panel2);padding:1.05rem 1.15rem}
+.ss-home-card .k{font-size:.68rem;text-transform:uppercase;
+  letter-spacing:.14em;color:var(--faint);font-weight:600}
+.ss-home-card .v{font-size:1.65rem;font-weight:670;letter-spacing:-.025em;
+  color:var(--ink);margin:.3rem 0 .15rem}
+.ss-home-card .s{color:var(--muted);font-size:.86rem}
+@media(max-width:760px){.ss-home-cards{grid-template-columns:1fr}
+  .ss-hero{font-size:1.95rem}}
+/* one big Enter search on Market Home: 56px, icon space, Enter hint */
+.st-key-home_search_query{position:relative;max-width:760px}
+.st-key-home_search_query input{height:56px!important;border-radius:16px!important;
+  padding-left:2.9rem!important;padding-right:5.2rem!important;
+  font-size:1rem!important}
+.st-key-home_search_query::before{content:"\\2315";position:absolute;
+  left:1.05rem;top:50%;transform:translateY(-54%);color:var(--faint);
+  font-size:1.35rem;z-index:2;pointer-events:none}
+.st-key-home_search_query::after{content:"Enter \\21B5";position:absolute;
+  right:1.05rem;top:50%;transform:translateY(-50%);color:var(--faint);
+  font-size:.82rem;z-index:2;pointer-events:none}
+.st-key-home_search_query input:focus{border-color:var(--mint)!important;
+  box-shadow:0 0 0 1px var(--mint-dim)}
+/* popular chips: small 32px pills, tap opens the stock */
+[class*="st-key-home_search_chip_"] button{
+  min-height:32px!important;height:32px;padding:.15rem .8rem!important;
+  font-size:.84rem;font-weight:600;white-space:nowrap}
+/* sample card + its one primary button (normal size on phone) */
+.st-key-ss_sample_card{border:1px solid var(--line);border-radius:16px;
+  background:var(--panel2);padding:1.25rem 1.3rem .6rem;margin:.9rem 0 1.6rem}
+.ss-sample-label{font-size:.68rem;text-transform:uppercase;
+  letter-spacing:.14em;color:var(--mint);font-weight:700}
+.ss-sample-title{font-size:1.45rem;font-weight:680;letter-spacing:-.025em;
+  color:var(--ink);margin:.35rem 0 .25rem;overflow-wrap:anywhere}
+.ss-sample-scores{color:var(--ink);font-weight:620;font-size:1rem}
+.ss-sample-scores .sep{color:var(--faint);font-weight:400}
+.ss-sample-news{color:var(--muted);line-height:1.55;margin:.45rem 0}
+.ss-sample-source{color:var(--faint);font-size:.82rem;line-height:1.55;
+  margin:.5rem 0 .9rem}
+.ss-spark{border:1px solid var(--line);border-radius:14px;
+  background:var(--panel);padding:.8rem .9rem .4rem}
+.ss-spark .k{font-size:.66rem;text-transform:uppercase;letter-spacing:.13em;
+  color:var(--faint);font-weight:600}
+.st-key-ss_home_open_sample button{background:var(--ink)!important;
+  color:var(--bg)!important;border-color:var(--ink)!important;
+  font-weight:650;min-height:42px;padding:.5rem 1.25rem!important;
+  white-space:nowrap}
+.st-key-ss_home_open_sample button:hover{opacity:.88;color:var(--bg)!important}
+.st-key-ss_home_how_scoring button{min-height:42px;white-space:nowrap}
+/* grouped sidebar nav: ANALYSE / MY STUFF / LEARN headings above the
+   one radio (order in PAGES), so auto-close + selection stay native */
+.st-key-ss_page div[role="radiogroup"]>label{position:relative}
+.st-key-ss_page div[role="radiogroup"]>label:nth-child(1),
+.st-key-ss_page div[role="radiogroup"]>label:nth-child(5),
+.st-key-ss_page div[role="radiogroup"]>label:nth-child(8){
+  margin-top:1.65rem}
+.st-key-ss_page div[role="radiogroup"]>label:nth-child(1)::before,
+.st-key-ss_page div[role="radiogroup"]>label:nth-child(5)::before,
+.st-key-ss_page div[role="radiogroup"]>label:nth-child(8)::before{
+  position:absolute;top:-1.3rem;left:.7rem;font-size:.68rem;
+  text-transform:uppercase;letter-spacing:.14em;color:var(--faint);
+  font-weight:600}
+.st-key-ss_page div[role="radiogroup"]>label:nth-child(1)::before{
+  content:"Analyse"}
+.st-key-ss_page div[role="radiogroup"]>label:nth-child(5)::before{
+  content:"My stuff"}
+.st-key-ss_page div[role="radiogroup"]>label:nth-child(8)::before{
+  content:"Learn"}
+
 /* skeleton loading: quiet charcoal shimmer, one mint top bar.
    Only for large content areas (stock header/chart/cards, search
    results, market index cards) -- never buttons/tabs/sidebar.
@@ -569,6 +653,40 @@ def _cell_text(value):
     if len(text) >= 10 and text[4:5] == "-" and text[7:8] == "-":
         return pretty_date(text)
     return text
+
+
+def market_status_label(now, market_open):
+    """Live IST market state for the homepage eyebrow -- never a fixed
+    prototype date. e.g. 'Market closed · Sunday 27 Dec 2026 · 4:51 pm IST'."""
+    hour = now.strftime("%I").lstrip("0") or "12"
+    return (f"Market {'open' if market_open else 'closed'} · "
+            f"{now:%A %d %b %Y} · {hour}:{now:%M} "
+            f"{now.strftime('%p').lower()} IST")
+
+
+def sparkline_svg(closes, width=320, height=110):
+    """Tiny honest sparkline from the sample's real loaded closes.
+    White/ink line, one mint end dot -- no axes, no invented points."""
+    pts = [float(c) for c in (closes or []) if c is not None]
+    if len(pts) < 2:
+        return ""
+    lo, hi = min(pts), max(pts)
+    span = (hi - lo) or 1.0
+    pad = 8
+    coords = []
+    for i, v in enumerate(pts):
+        x = pad + (width - 2 * pad) * i / (len(pts) - 1)
+        y = height - pad - (height - 2 * pad) * (v - lo) / span
+        coords.append(f"{x:.1f},{y:.1f}")
+    ex, ey = coords[-1].split(",")
+    return (f'<svg viewBox="0 0 {width} {height}" width="100%" '
+            f'height="{height}" role="img" '
+            f'aria-label="Sample price sparkline, {len(pts)} loaded bars">'
+            f'<polyline points="{" ".join(coords)}" fill="none" '
+            f'stroke="var(--ink)" stroke-width="2" '
+            f'stroke-linejoin="round" stroke-linecap="round"/>'
+            f'<circle cx="{ex}" cy="{ey}" r="4.5" fill="var(--mint)"/>'
+            f'</svg>')
 
 
 def badge_html(chart):
@@ -1071,12 +1189,13 @@ def _render_news_account(prefix, nested=False):
 
 
 with st.sidebar:
-    st.markdown('<div class="ss-brand">Stock<span>Sense</span></div>'
+    # Day 4: logo mark (three rising bars, only the tallest mint),
+    # grouped Analyse / My stuff / Learn nav, Theme at the bottom.
+    st.markdown('<div class="ss-logo"><span class="ss-logo-bars">'
+                '<i></i><i></i><i></i></span>'
+                '<span class="ss-brand">StockSense</span></div>'
                 '<div class="ss-brandsub">Indian stock analysis · Free</div>',
                 unsafe_allow_html=True)
-    st.markdown("### Theme")
-    st.radio("Theme", ["Dark", "Light"], key="ss_theme", horizontal=True,
-             label_visibility="collapsed")
     show_admin = False
     if ADMIN_ENABLED:
         show_admin = st.checkbox(
@@ -1110,6 +1229,10 @@ with st.sidebar:
 
     with st.expander("News & account"):
         user_id = _render_news_account("sidebar", nested=True)
+
+    st.markdown("### Theme")
+    st.radio("Theme", ["Dark", "Light"], key="ss_theme", horizontal=True,
+             label_visibility="collapsed")
 
 # ------------------------------------------- mobile sidebar auto-close
 # Juned wants the sidebar (not an in-page menu) on phones, and it should
@@ -1208,6 +1331,11 @@ def _open_stock(symbol, navigate=False):
         st.session_state["ss_page"] = "Stock Analysis"
 
 
+def _go_page(page_name):
+    """Button callback (pre-widget on rerun): switch sidebar page."""
+    st.session_state["ss_page"] = page_name
+
+
 def _remember_stock(symbol):
     recent = [x for x in st.session_state.get("ss_recent_stocks", [])
               if x != symbol]
@@ -1215,17 +1343,17 @@ def _remember_stock(symbol):
     st.session_state["ss_selected_symbol"] = symbol
 
 
-def _search_chips(key, navigate=False):
+def _search_chips(key, navigate=False, limit=6):
     recent = [universe.get(x) for x in
               st.session_state.get("ss_recent_stocks", [])]
     recent = [x for x in recent if x]
-    chips = recent or _popular_stocks(6)
+    chips = (recent or _popular_stocks(6))[:limit]
     if not chips:
         return
     st.markdown(f'<div class="ss-chiprow">'
                 f'{"Recent" if recent else "Popular"}</div>',
                 unsafe_allow_html=True)
-    cols = st.columns(min(3, len(chips)))
+    cols = st.columns(len(chips))
     for i, sec in enumerate(chips):
         cols[i % len(cols)].button(
             sec.symbol, key=f"{key}_chip_{sec.symbol}",
@@ -1233,7 +1361,7 @@ def _search_chips(key, navigate=False):
             args=(sec.symbol, navigate))
 
 
-def stock_search(key, navigate=False):
+def stock_search(key, navigate=False, chip_limit=6):
     """Stable classic search for all 2,657 stocks.
 
     Type a symbol, company or common alias (SBI, zomato, jio) and press
@@ -1268,9 +1396,9 @@ def stock_search(key, navigate=False):
             st.info(f'No matches for "{query.strip()}". Try a symbol or '
                     "common name like SBI, HDFC Bank, Tata Motors or "
                     "zomato.")
-            _search_chips(key, navigate)
+            _search_chips(key, navigate, limit=chip_limit)
     else:
-        _search_chips(key, navigate)
+        _search_chips(key, navigate, limit=chip_limit)
 
 
 def pick_stock(key="stock", label="Search any stock", default="RELIANCE"):
@@ -1289,23 +1417,111 @@ def pick_stock(key="stock", label="Search any stock", default="RELIANCE"):
 
 # ------------------------------------------------------------------ pages
 if page == "Market Home":
-    eyebrow(f"Market {'open' if is_market_open() else 'closed'} · "
-            f"{ist_now():%d %b %Y, %H:%M IST}")
+    # Day 4 homepage v2 (Juned-approved prototype): live IST market
+    # state, trust strip, one Enter search, three quiet cards, and a
+    # real computed RELIANCE sample -- same analysis as the stock
+    # page, source + date shown, demo prices labelled. No mock score,
+    # no placeholder headline, no fixed prototype date.
+    eyebrow(market_status_label(ist_now(), is_market_open()))
     st.markdown('<div class="ss-hero">Understand Indian stocks '
                 'before you decide.</div>'
-                '<div class="ss-herosub">Charts, news sentiment and '
-                f'fundamentals for {len(universe):,} NSE stocks. '
-                'Free, with no trading pressure.</div>',
+                '<div class="ss-herosub">Charts, news sentiment with '
+                'evidence, and a score that explains itself. '
+                'Free, with no trading pressure.</div>'
+                '<div class="ss-trust">'
+                f'<span><b>{len(universe):,}</b> NSE stocks</span>'
+                '<span>No sign-up</span>'
+                '<span>News shown as evidence</span>'
+                '<span>Analysis only</span></div>',
                 unsafe_allow_html=True)
-    stock_search("home_search", navigate=True)
+    stock_search("home_search", navigate=True, chip_limit=5)
+    st.markdown(
+        '<div class="ss-home-cards">'
+        '<div class="ss-home-card"><div class="k">Universe</div>'
+        f'<div class="v">{len(universe):,}</div>'
+        '<div class="s">NSE securities loaded</div></div>'
+        '<div class="ss-home-card"><div class="k">Sign-up</div>'
+        '<div class="v">None</div>'
+        '<div class="s">Start analysing instantly</div></div>'
+        '<div class="ss-home-card"><div class="k">Scores</div>'
+        '<div class="v">Explained</div>'
+        '<div class="s">Evidence shown, not hidden</div></div></div>',
+        unsafe_allow_html=True)
+    _sample = analysis.homepage_sample("RELIANCE", universe,
+                                       provider=provider)
+    if _sample.get("available"):
+        _sec = _sample["security"]
+        _chart = _sample["chart"]
+        _tech = _sample["technical"]
+        _cards = _sample["scorecards"]
+        _news = _sample["news"]
+        _agg = _news["aggregate"]
+        _top = _news["top_headline"]
+        def _score1(name):
+            _v = _cards.get(name, {}).get("score")
+            return "—" if _v is None else f"{float(_v):.1f}"
+        if _top and _top.get("headline"):
+            _link = headline_link(_top["headline"], _top.get("url"))
+            _news_html = (
+                f'News: {escape_html(_agg["conclusion"])} · '
+                f'{_news["article_count"]} headline(s)<br>{_link}<br>'
+                f'<span class="ss-faint">'
+                f'{escape_html(str(_top.get("source") or "Source"))} · '
+                f'{escape_html(pretty_date(_top.get("published_at")))}'
+                f'</span>')
+        else:
+            _news_html = ("News: no evidence yet — no matched headlines, "
+                          "so no news score is invented.")
+        _chg = _tech.get("change_pct")
+        _chg_cls = "ss-pos" if (_chg or 0) >= 0 else "ss-neg"
+        with st.container(key="ss_sample_card"):
+            _left, _right = st.columns([1.35, 1], gap="large")
+            with _left:
+                st.markdown(
+                    '<div class="ss-sample-label">Real computed sample '
+                    '— same analysis as stock page</div>'
+                    f'<div class="ss-sample-title">'
+                    f'{escape_html(_sec["symbol"])} — '
+                    f'{escape_html(_sec["company_name"])}</div>'
+                    f'<div class="ss-sample-scores">'
+                    f'{escape_html(fmt_inr(_tech.get("last_close")))} '
+                    f'<span class="{_chg_cls}">'
+                    f'{escape_html(fmt_pct(_chg))}</span> '
+                    f'{badge_html(_chart)}<br>'
+                    f'Technical {_score1("technical_trend")} '
+                    f'<span class="sep">·</span> '
+                    f'Risk {_score1("risk")}</div>'
+                    f'<div class="ss-sample-news">{_news_html}</div>'
+                    f'<div class="ss-sample-source">'
+                    f'Source: {escape_html(_sample["source"])} · '
+                    f'Data: {escape_html(_chart["delay_label"])} '
+                    f'(provider: {escape_html(_chart["provider"])}) · '
+                    f'As of {escape_html(pretty_date(_chart["as_of"]))} · '
+                    f'Computed '
+                    f'{escape_html(pretty_date(_chart["generated_at"]))}'
+                    f'</div>',
+                    unsafe_allow_html=True)
+                if _chart.get("fallback_reason"):
+                    st.warning(_chart["fallback_reason"])
+            with _right:
+                st.markdown(
+                    '<div class="ss-spark"><div class="k">Sample chart '
+                    f'· {_chart["timeframe"]} · '
+                    f'{escape_html(_chart["delay_label"])}</div>'
+                    + sparkline_svg(_sample["closes"]) + '</div>',
+                    unsafe_allow_html=True)
+            _b1, _b2, _bsp = st.columns([1.15, 1.15, 2.2])
+            _b1.button("Open sample →", key="ss_home_open_sample",
+                       on_click=_open_stock, args=("RELIANCE", True))
+            _b2.button("How scoring works", key="ss_home_how_scoring",
+                       on_click=_go_page, args=("Methodology",))
     _skel = show_skeleton("indices")
     home = analysis.market_home(universe, provider=provider)
     _skel.empty()
     stat_row([(idx["name"], fmt_num(idx["last"]),
                fmt_pct(idx["change_pct"]),
                "ss-pos" if (idx["change_pct"] or 0) >= 0 else "ss-neg")
-              for idx in home["indices"]] +
-             [("Universe", f"{len(universe):,}", "NSE securities loaded", "")])
+              for idx in home["indices"]])
     if home["indices"]:
         st.caption(home["indices"][0]["delay_label"] +
                    ". Open Stock Analysis and search any symbol or company "
