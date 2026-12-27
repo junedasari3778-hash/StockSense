@@ -539,6 +539,44 @@ input::placeholder,textarea::placeholder{color:var(--faint)!important;opacity:1}
 .st-key-ss_page div[role="radiogroup"]>label:nth-child(8)::before{
   content:"Learn"}
 
+/* Day 4 phone polish (Juned screenshots 27 Dec): Streamlit stacks
+   columns full-width on phones, which made the small popular chips
+   huge and the three proof cards tall/empty. Keep chips as a
+   wrapping row of 32px pills and the cards compact side by side;
+   centre the search text in its 56px box; give the fixed sidebar
+   toggle a solid halo so scrolled text never shows through it. */
+.st-key-home_search_query [data-baseweb="input"]{
+  height:56px!important;display:flex!important;align-items:center!important}
+.st-key-home_search_query input{line-height:1.2!important;
+  padding-top:0!important;padding-bottom:0!important;
+  box-sizing:border-box!important}
+.st-key-home_search_query input::placeholder{line-height:1.2!important}
+.st-key-home_search_query::before{transform:translateY(-50%)}
+@media(max-width:860px){
+  [data-testid="stSidebarCollapsedControl"],
+  [data-testid="stExpandSidebarButton"]{
+    width:44px!important;height:44px!important;
+    box-shadow:0 0 0 6px var(--bg),0 8px 24px var(--shadow)!important}}
+@media(max-width:760px){
+  [data-testid="stHorizontalBlock"]:has(
+      [class*="st-key-"][class*="_chip_"]){
+    flex-direction:row!important;flex-wrap:wrap!important;
+    gap:.45rem!important}
+  [data-testid="stHorizontalBlock"]:has(
+      [class*="st-key-"][class*="_chip_"])
+      >[data-testid="stColumn"]{
+    flex:0 0 auto!important;width:auto!important;min-width:0!important}
+  [class*="st-key-"][class*="_chip_"] button{
+    width:auto!important;min-height:32px!important;height:32px!important;
+    padding:.15rem .8rem!important}
+  .ss-home-cards{grid-template-columns:repeat(3,1fr);gap:.5rem;
+    margin:.9rem 0 .2rem}
+  .ss-home-card{border-radius:14px;padding:.65rem .6rem}
+  .ss-home-card .k{font-size:.56rem;letter-spacing:.1em}
+  .ss-home-card .v{font-size:1.02rem;margin:.18rem 0 .08rem;
+    overflow-wrap:anywhere}
+  .ss-home-card .s{font-size:.68rem;line-height:1.3}}
+
 /* skeleton loading: quiet charcoal shimmer, one mint top bar.
    Only for large content areas (stock header/chart/cards, search
    results, market index cards) -- never buttons/tabs/sidebar.
