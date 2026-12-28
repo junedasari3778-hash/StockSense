@@ -16,6 +16,8 @@ and more. Analysis only: no trading, no demat linking, no buy/sell advice.
 
 **[Open the live demo →](https://stocksense-juned.streamlit.app/)**
 
+_Last updated: 28 December 2026 — Day 5 Legal page (Disclaimer / Terms / Privacy)._
+
 </div>
 
 ---
