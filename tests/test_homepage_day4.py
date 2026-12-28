@@ -115,15 +115,16 @@ class HomepageDay4(unittest.TestCase):
         self.assertIn('content:"Analyse"', SRC)
         self.assertIn('content:"My stuff"', SRC)
         self.assertIn('content:"Learn"', SRC)
-        # PAGES order matches the three groups (4 / 3 / 2)
+        # PAGES order matches the three groups (4 / 3 / 3 with Day 5 Legal)
         self.assertIn('PAGES = ["Market Home", "Stock Analysis", '
                       '"Compare", "Screener",', SRC)
         self.assertIn('"Watchlists", "Alerts", "Portfolio", '
-                      '"Events & IPO", "Methodology"]', SRC)
+                      '"Events & IPO", "Methodology",', SRC)
+        self.assertIn('"Legal"]', SRC)
         sidebar = SRC[SRC.index("with st.sidebar:"):]
         self.assertLess(sidebar.index('st.radio("Go to"'),
                         sidebar.index('st.markdown("### Theme")'))
-        self.assertLess(sidebar.index('with st.expander("News & account")'),
+        self.assertLess(sidebar.index('st.expander("News & account"'),
                         sidebar.index('st.markdown("### Theme")'))
         # sidebar-only phone nav + auto-close preserved
         self.assertIn("stocksense-autoclose", SRC)

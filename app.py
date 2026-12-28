@@ -22,7 +22,7 @@ from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
 
-from stocksense import (analysis, auth, db, features, methodology,
+from stocksense import (analysis, auth, db, features, legal, methodology,
                         news_pipeline, providers)
 from stocksense.config import DISCLAIMER, RSS_FEED_SOURCES
 from stocksense.nse_universe import (POPULAR_SYMBOLS, default_universe,
@@ -1125,7 +1125,12 @@ def _admin_enabled():
 
 ADMIN_ENABLED = _admin_enabled()
 PAGES = ["Market Home", "Stock Analysis", "Compare", "Screener",
-         "Watchlists", "Alerts", "Portfolio", "Events & IPO", "Methodology"]
+         "Watchlists", "Alerts", "Portfolio", "Events & IPO", "Methodology",
+         "Legal"]
+# Day 5: public site is no-sign-up, so Log in / Register stay hidden
+# from visitors (homepage "No sign-up" must be true). Local accounts
+# remain available only where admin tools are enabled.
+ACCOUNTS_ENABLED = ADMIN_ENABLED
 PROVIDER_CHOICES = ["Demo prices", "Delayed (Yahoo Finance)"]
 st.session_state.setdefault("ss_page", "Market Home")
 # Live-search tap on Market Home asks to open Stock Analysis; the page
@@ -1194,6 +1199,9 @@ def _render_news_account(prefix, nested=False):
             st.caption("Headlines link out to the publisher. StockSense stores "
                        "headline, source and time as evidence — not article bodies.")
 
+    if not ACCOUNTS_ENABLED:
+        # Public no-sign-up site: no Log in / Register for visitors.
+        return auth.GUEST_USER_ID
     st.markdown("### Account")
     user = st.session_state.get("user")
     if user:
@@ -1265,7 +1273,7 @@ with st.sidebar:
             st.caption("Delayed Yahoo Finance prices. Prototype only, not "
                        "licensed for public redistribution.")
 
-    with st.expander("News & account"):
+    with st.expander("News & account" if ACCOUNTS_ENABLED else "News"):
         user_id = _render_news_account("sidebar", nested=True)
 
     st.markdown("### Theme")
@@ -2088,6 +2096,14 @@ elif page == "Compare":
 elif page == "Methodology":
     page_head("Methodology", "How every number is made, and where it stops.")
     st.markdown(methodology.methodology_text())
+    footer()
+
+elif page == "Legal":
+    page_head("Legal", "Disclaimer, terms and privacy — in simple English.")
+    st.caption(f"Last updated: {legal.LAST_UPDATED}")
+    for _heading, _body in legal.legal_sections():
+        st.markdown(f"## {_heading}")
+        st.markdown(_body)
     footer()
 
 elif page == "Admin Status" and ADMIN_ENABLED:
