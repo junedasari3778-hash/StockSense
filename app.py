@@ -2095,7 +2095,10 @@ elif page == "Compare":
 
 elif page == "Methodology":
     page_head("Methodology", "How every number is made, and where it stops.")
-    st.markdown(methodology.methodology_text())
+    st.caption(f"Last updated: {methodology.LAST_UPDATED}")
+    for _heading, _body in methodology.methodology_sections():
+        st.markdown(f"## {_heading}")
+        st.markdown(_body)
     footer()
 
 elif page == "Legal":
