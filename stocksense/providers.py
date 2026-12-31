@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import csv
 import io
+import math
+from datetime import date
 from pathlib import Path
 
 from . import db, features
@@ -26,29 +28,94 @@ def _float(v):
         return None
 
 
-def import_fundamentals_csv(csv_path, path=None, source="", is_demo=0) -> dict:
-    """Import: symbol,as_of_date,market_cap_cr,pe,pb,roe_pct,roce_pct,
-    debt_equity,dividend_yield_pct,revenue_growth_pct,profit_growth_pct,
-    promoter_holding_pct[,source]"""
+# Day 8: shared fundamentals CSV validator (file + uploaded text).
+_NON_NEGATIVE = {"market_cap_cr", "pe", "pb", "debt_equity"}
+_PCT_0_100 = {"promoter_holding_pct", "dividend_yield_pct"}
+# roe/roce/growth may be negative: no fake block.
+
+
+def _valid_symbols():
+    from .nse_universe import default_universe
+    return set(default_universe().by_symbol)
+
+
+def validate_fundamentals_row(row, default_source="", today=None,
+                              valid_symbols=None):
+    """Return (clean_dict, None) or (None, simple_reason)."""
+    symbol = (row.get("symbol") or "").strip().upper()
+    if not symbol:
+        return None, "symbol is empty"
+    symbols = valid_symbols if valid_symbols is not None else _valid_symbols()
+    if symbol not in symbols:
+        return None, f"symbol {symbol} is not in the NSE list"
+    as_of = (row.get("as_of_date") or "").strip()
+    try:
+        parsed = date.fromisoformat(as_of)
+        if parsed.isoformat() != as_of:
+            raise ValueError
+    except ValueError:
+        return None, "as_of_date must be a real date like 2026-12-31"
+    if parsed > (today or date.today()):
+        return None, "as_of_date is in the future"
+    source = (row.get("source") or "").strip() or (default_source or "").strip()
+    if not source:
+        return None, "source is required"
+    values = []
+    for field in FUNDAMENTAL_FIELDS:
+        raw = (row.get(field) or "").strip()
+        if not raw:
+            values.append(None)
+            continue
+        try:
+            value = float(raw.replace(",", ""))
+        except ValueError:
+            return None, f"{field} must be a number, got {raw!r}"
+        if not math.isfinite(value):
+            return None, f"{field} must be a finite number"
+        if field in _NON_NEGATIVE and value < 0:
+            return None, f"{field} cannot be negative"
+        if field in _PCT_0_100 and not 0 <= value <= 100:
+            return None, f"{field} must be between 0 and 100"
+        values.append(value)
+    return {"symbol": symbol, "as_of_date": as_of, "values": values,
+            "source": source}, None
+
+
+def _import_fundamentals_rows(rows, path, source, is_demo):
     db.init_db(path)
     imported = skipped = 0
-    with open(csv_path, newline="", encoding="utf-8-sig") as fh, \
-            db.get_connection(path) as conn:
-        for row in csv.DictReader(fh):
+    errors = []
+    symbols = _valid_symbols()
+    with db.get_connection(path) as conn:
+        for line_no, raw_row in enumerate(rows, start=2):  # line 1 = header
             row = {(k or "").strip().lower(): (v or "").strip()
-                   for k, v in row.items()}
-            symbol, as_of = row.get("symbol", "").upper(), row.get("as_of_date", "")
-            if not symbol or not as_of:
-                skipped += 1
+                   for k, v in raw_row.items() if k}
+            if not any(row.values()):
                 continue
-            values = [_float(row.get(f)) for f in FUNDAMENTAL_FIELDS]
+            clean, reason = validate_fundamentals_row(
+                row, default_source=source, valid_symbols=symbols)
+            if reason:
+                skipped += 1
+                errors.append({"row": line_no, "reason": reason})
+                continue
             conn.execute(
                 f"INSERT OR REPLACE INTO fundamentals (stock_ticker,as_of_date,"
                 f"{','.join(FUNDAMENTAL_FIELDS)},source,is_demo) "
                 f"VALUES ({','.join('?' * (len(FUNDAMENTAL_FIELDS) + 4))})",
-                (symbol, as_of, *values, row.get("source") or source, is_demo))
+                (clean["symbol"], clean["as_of_date"], *clean["values"],
+                 clean["source"], is_demo))
             imported += 1
-    return {"imported": imported, "skipped": skipped, "is_demo": is_demo}
+    return {"imported": imported, "skipped": skipped, "errors": errors,
+            "is_demo": is_demo}
+
+
+def import_fundamentals_csv(csv_path, path=None, source="", is_demo=0) -> dict:
+    """Import: symbol,as_of_date,market_cap_cr,pe,pb,roe_pct,roce_pct,
+    debt_equity,dividend_yield_pct,revenue_growth_pct,profit_growth_pct,
+    promoter_holding_pct[,source]. Bad rows are rejected with row + reason."""
+    with open(csv_path, newline="", encoding="utf-8-sig") as fh:
+        return _import_fundamentals_rows(csv.DictReader(fh), path, source,
+                                         is_demo)
 
 
 def get_fundamentals(symbol, path=None) -> dict:
@@ -127,24 +194,8 @@ def provenance_label(provider_name: str, is_demo: bool, generated_at: str = "") 
 
 def import_fundamentals_csv_text(text, path=None, source="", is_demo=0) -> dict:
     """Same as import_fundamentals_csv but from uploaded text (UI upload)."""
-    db.init_db(path)
-    imported = skipped = 0
-    with db.get_connection(path) as conn:
-        for row in csv.DictReader(io.StringIO(text)):
-            row = {(k or "").strip().lower(): (v or "").strip()
-                   for k, v in row.items() if k}
-            symbol, as_of = row.get("symbol", "").upper(), row.get("as_of_date", "")
-            if not symbol or not as_of:
-                skipped += 1
-                continue
-            values = [_float(row.get(f)) for f in FUNDAMENTAL_FIELDS]
-            conn.execute(
-                f"INSERT OR REPLACE INTO fundamentals (stock_ticker,as_of_date,"
-                f"{','.join(FUNDAMENTAL_FIELDS)},source,is_demo) "
-                f"VALUES ({','.join('?' * (len(FUNDAMENTAL_FIELDS) + 4))})",
-                (symbol, as_of, *values, row.get("source") or source, is_demo))
-            imported += 1
-    return {"imported": imported, "skipped": skipped, "is_demo": is_demo}
+    return _import_fundamentals_rows(csv.DictReader(io.StringIO(text)), path,
+                                     source, is_demo)
 
 
 def fundamentals_coverage(path=None, universe_size=None) -> dict:

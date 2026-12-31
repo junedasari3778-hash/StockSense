@@ -20,3 +20,12 @@
 - `market_holidays.csv` — add the official NSE holiday list here
   (date,name); until then market-open checks model weekends only.
 - `stocksense.db` — created at runtime; do not commit/share.
+
+## Fundamentals CSV import (Day 8 validator)
+- `symbol` must be in the 2,657 NSE list; `as_of_date` real `YYYY-MM-DD`,
+  not future; `source` required (row or import source name).
+- Units: `market_cap_cr` in ₹ crore; `pe`/`pb`/`debt_equity` plain ratios;
+  `*_pct` fields in percent (e.g. 12.5 means 12.5%).
+- Empty optional numbers are allowed. Wrong-typed numbers, negative
+  market cap/PE/PB/debt-equity, or promoter holding / dividend yield
+  outside 0–100 reject that row with row number + reason. Good rows import.

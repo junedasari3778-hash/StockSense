@@ -1822,8 +1822,11 @@ elif page == "Stock Analysis":
                         upload.getvalue().decode("utf-8-sig", errors="replace"),
                         source=source_name.strip())
                     st.success(f"Imported {report['imported']} rows "
-                               f"({report['skipped']} skipped).")
-                    st.rerun()
+                               f"({report['skipped']} rejected).")
+                    for err in report.get("errors", [])[:20]:
+                        st.error(f"Row {err['row']}: {err['reason']}")
+                    if not report.get("errors"):
+                        st.rerun()
             st.caption("Columns: symbol, as_of_date, market_cap_cr, pe, pb, "
                        "roe_pct, roce_pct, debt_equity, dividend_yield_pct, "
                        "revenue_growth_pct, profit_growth_pct, "
