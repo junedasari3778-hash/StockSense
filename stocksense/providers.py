@@ -198,6 +198,47 @@ def import_fundamentals_csv_text(text, path=None, source="", is_demo=0) -> dict:
                                      source, is_demo)
 
 
+TOP10_SYMBOLS = ["RELIANCE", "TCS", "HDFCBANK", "ICICIBANK", "INFY",
+                 "SBIN", "BHARTIARTL", "ITC", "LT", "HINDUNILVR"]
+
+
+def fundamentals_completeness(csv_path, expected=TOP10_SYMBOLS) -> dict:
+    """Day 9: honest completeness report for a collection CSV.
+
+    Counts rows present, source/date present, filled fields per stock,
+    and Day 8 validator errors (row number + reason). Empty fields are
+    reported as empty — never filled with a guess."""
+    with open(csv_path, newline="", encoding="utf-8-sig") as fh:
+        raw_rows = list(csv.DictReader(fh))
+    symbols = _valid_symbols()
+    per_stock, errors, seen = {}, [], []
+    for line_no, raw in enumerate(raw_rows, start=2):
+        row = {(k or "").strip().lower(): (v or "").strip()
+               for k, v in raw.items() if k}
+        if not any(row.values()):
+            continue
+        symbol = row.get("symbol", "").upper()
+        seen.append(symbol)
+        filled = [f for f in FUNDAMENTAL_FIELDS if row.get(f)]
+        per_stock[symbol] = {"filled": len(filled),
+                             "filled_fields": filled,
+                             "empty_fields": [f for f in FUNDAMENTAL_FIELDS
+                                              if not row.get(f)],
+                             "source": row.get("source", ""),
+                             "as_of_date": row.get("as_of_date", "")}
+        _, reason = validate_fundamentals_row(row, valid_symbols=symbols)
+        if reason:
+            errors.append({"row": line_no, "symbol": symbol,
+                           "reason": reason})
+    return {"expected": list(expected), "present": seen,
+            "missing": [s for s in expected if s not in seen],
+            "extra": [s for s in seen if s not in expected],
+            "rows": len(seen), "per_stock": per_stock,
+            "total_filled": sum(v["filled"] for v in per_stock.values()),
+            "total_fields": len(seen) * len(FUNDAMENTAL_FIELDS),
+            "errors": errors}
+
+
 def fundamentals_coverage(path=None, universe_size=None) -> dict:
     """Coverage status so the UI can be honest about how much is imported."""
     db.init_db(path)

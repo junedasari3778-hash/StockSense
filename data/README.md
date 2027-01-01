@@ -29,3 +29,18 @@
 - Empty optional numbers are allowed. Wrong-typed numbers, negative
   market cap/PE/PB/debt-equity, or promoter holding / dividend yield
   outside 0–100 reject that row with row number + reason. Good rows import.
+
+## Top-10 collection (Day 9, 1 Jan 2027)
+- `fundamentals_top10.csv` — RELIANCE, TCS, HDFCBANK, ICICIBANK, INFY,
+  SBIN, BHARTIARTL, ITC, LT, HINDUNILVR. Only `promoter_holding_pct`
+  filled, from exchange shareholding-pattern filings for the quarter
+  ended 2026-09-30 (cross-checked against public summaries of those
+  filings; re-verify against the NSE filing before commercial use).
+  0 means the filing reports no promoter group.
+- All other fields are empty on purpose: not yet verified from a lawful
+  public source (annual report / exchange filing). No scraping, no
+  Yahoo fundamentals shipped as real, no guessed numbers.
+- Check anytime: `python scripts/check_fundamentals_top10.py`
+  (rows, source/date, filled fields per stock, validator errors).
+- App imports this file once into an empty fundamentals table, so
+  coverage honestly shows 10 stocks (0.4% of 2,657).

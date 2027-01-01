@@ -43,6 +43,11 @@ def _bootstrap(_version=2):  # bump when Universe API changes
     so Streamlit Cloud cold start renders Market Home fast."""
     db.init_db()
     features.seed_demo_events_ipos()
+    # Day 9: import top-10 collection once (only into an empty table, so
+    # a later manual import is never overwritten by this seed).
+    top10 = Path("data/fundamentals_top10.csv")
+    if top10.exists() and not providers.fundamentals_coverage()["rows"]:
+        providers.import_fundamentals_csv(top10)
     return default_universe()
 
 
