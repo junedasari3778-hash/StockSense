@@ -31,7 +31,8 @@ from stocksense.security import escape_html, headline_link
 from stocksense.stock_data import (TIMEFRAMES, is_market_open, ist_now,
                                    provider_from_name, selected_provider_name)
 from stocksense.ui_format import (data_badge, fmt_inr, fmt_num, fmt_pct,
-                                  fmt_score, labelled_rows, pretty_key)
+                                  fmt_score, fundamentals_cards_html,
+                                  labelled_rows, pretty_key)
 
 st.set_page_config(page_title="StockSense", page_icon="◐", layout="wide",
                    initial_sidebar_state="expanded")
@@ -380,6 +381,28 @@ hr{border-color:var(--line)!important;margin:2rem 0}
 .ss-searchhint{color:var(--faint);font-size:.82rem;margin:.35rem 0 .8rem}
 .ss-chiprow{color:var(--faint);font-size:.78rem;text-transform:uppercase;
   letter-spacing:.12em;font-weight:600;margin:.9rem 0 .45rem}
+/* Day 10: Fundamentals cards — coverage, promoter, grouped empty fields.
+   Theme variables only, so Dark and Light both stay clean on phone. */
+.ss-fund-eyebrow{color:var(--mint)}
+.ss-fund-big{font-size:2rem;font-weight:680;letter-spacing:-.03em;
+  color:var(--ink);line-height:1.15;margin:.35rem 0 .5rem;overflow-wrap:anywhere}
+.ss-fund-unit{font-size:1.15rem;font-weight:620}
+.ss-fund-pct{font-size:1rem;font-weight:550;color:var(--muted)}
+.ss-fund-meta{color:var(--muted);font-size:.9rem;line-height:1.5;
+  overflow-wrap:anywhere}
+.ss-fund-coverage .ss-fund-meta{border-top:1px solid var(--line);
+  padding-top:.7rem;margin-top:.2rem}
+.ss-fund-bar{height:10px;border-radius:999px;background:var(--selected);
+  overflow:hidden;margin:.2rem 0 .65rem}
+.ss-fund-bar i{display:block;height:100%;border-radius:999px;
+  background:var(--mint)}
+.ss-fund-title{color:var(--ink);font-weight:650;font-size:1.15rem;
+  margin-bottom:.3rem}
+.ss-fund-chips{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.8rem}
+.ss-fund-chip{border:1px solid var(--line2);border-radius:999px;
+  padding:.32rem .75rem;color:var(--muted);font-size:.85rem;
+  background:var(--panel);white-space:nowrap}
+.ss-fund-demo{color:var(--amber);border-color:var(--amber)}
 @media(max-width:760px){.ss-hero{font-size:1.9rem}
   .block-container{padding:1.6rem 1.1rem 3rem}
   .ss-stat+.ss-stat{border-left:none;padding-left:0}}
@@ -1784,29 +1807,13 @@ elif page == "Stock Analysis":
         st.caption("Indicators describe the loaded chart only. They are not "
                    "buy/sell signals.")
     with tabs[3]:
+        # Day 10: cards, not a long dash table. Coverage + source/date,
+        # promoter holding clear ("No promoter group" for 0), empty
+        # fields grouped as "Not filled yet". No new data.
         coverage = providers.fundamentals_coverage(universe_size=len(universe))
-        stat_row([
-            ("Stocks with fundamentals",
-             f"{coverage['stocks_with_fundamentals']:,}", "imported rows", ""),
-            ("Universe coverage",
-             f"{coverage['coverage_pct']}%" if coverage["coverage_pct"] is not None else "—",
-             f"of {len(universe):,} securities", ""),
-            ("Latest as-of", coverage["latest_as_of"] or "—",
-             "source-dated imports only", ""),
-        ])
-        if fund["available"]:
-            if fund["is_demo"]:
-                st.warning("Demo fundamentals — illustrative only, not real ratios.")
-            else:
-                st.caption(fund["note"])
-            clean_table(labelled_rows(fund["fields"]))
-        else:
-            empty_state("Fundamentals not imported for this stock yet",
-                        "StockSense does not invent ratios. Import a lawful "
-                        "CSV with as-of dates and a named source, and the "
-                        "fields below will fill in for covered stocks.")
-            st.write("**Fields that will appear:** " +
-                     ", ".join(fund["planned_fields"]))
+        st.markdown(fundamentals_cards_html(coverage, fund, len(universe),
+                                            pretty_date),
+                    unsafe_allow_html=True)
         with st.expander("Import fundamentals CSV"):
             template = Path("data/templates/fundamentals_template.csv")
             if template.exists():
