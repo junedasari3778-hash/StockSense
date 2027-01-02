@@ -217,3 +217,5 @@ college final project.
 
 - GitHub: [@junedasari3778-hash](https://github.com/junedasari3778-hash)
 - Live demo: https://stocksense-juned.streamlit.app/
+
+<!-- Day 10 deploy trigger: 2 Jan 2027 -->
